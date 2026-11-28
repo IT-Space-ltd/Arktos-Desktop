@@ -135,6 +135,7 @@
 #include <qpointer.h>
 #include <qscreen.h>
 #include <qset.h>
+#include <qlibrary.h>
 #include <qsettings.h>
 #include <qstringconverter.h>
 #include <qmenubar.h>
@@ -2159,9 +2160,44 @@ static void growMenuTreeFont(QMenu *menu, const QFont &font,
         growMenuTreeFont(action->menu(), font, seen);
 }
 
+#if defined(Q_OS_WIN)
+// THEM04/win — the frame strip Windows draws around the window
+// follows the window's immersive-dark attribute, not the app
+// palette: left unset, a forced-dark browser keeps a glaring light
+// title bar (and vice versa).  DwmSetWindowAttribute is resolved
+// dynamically so the binary keeps no dwmapi import — Windows 7/8
+// simply have no function to find, and the attribute numbers that
+// do not apply to the running build are ignored by the compositor.
+static void applyImmersiveDarkTitleBar(QWidget *window)
+{
+    typedef long (__stdcall *SetAttrFn)(void *, unsigned long,
+                                        const void *, unsigned long);
+    static const SetAttrFn setAttr = reinterpret_cast<SetAttrFn>(
+        QLibrary::resolve(QStringLiteral("dwmapi"),
+                          "DwmSetWindowAttribute"));
+    if (!setAttr || !window)
+        return;
+    const int dark = BrowserTheme::isDarkPalette(
+        QApplication::palette()) ? 1 : 0;
+    void *hwnd = reinterpret_cast<void *>(window->winId());
+    // 20 is the attribute on 20H1 and later, 19 on older Windows 10
+    // builds — one of the two is always a no-op.
+    setAttr(hwnd, 20, &dark, sizeof(dark));
+    setAttr(hwnd, 19, &dark, sizeof(dark));
+}
+#endif
+
 void BrowserMainWindow::setupToolBar()
 {
     setUnifiedTitleAndToolBarOnMac(true);
+#if defined(Q_OS_WIN)
+    applyImmersiveDarkTitleBar(this);
+    // A forced light/dark flip repaints the Qt chrome but the native
+    // frame has to be told — re-apply on every scheme change.
+    connect(BrowserTheme::themeNotifier(),
+            &BrowserTheme::BrowserThemeNotifier::chromeSchemeChanged,
+            this, [this]() { applyImmersiveDarkTitleBar(this); });
+#endif
     m_navigationBar = new NavBarToolBar(this);
     m_navigationBar->setObjectName(QLatin1String("NavigationToolBar"));
     // UIP01: breathing room on the navigation row — the Qt4-era

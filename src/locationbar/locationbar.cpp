@@ -63,6 +63,9 @@ LocationBar::LocationBar(QWidget *parent)
     setMinimumHeight(fontMetrics().height() + 12);
 
     setUpdatesEnabled(false);
+    // THEM04: the chrome stylesheet turns this field into the
+    // omnibox pill by name.
+    setObjectName(QLatin1String("locationBar"));
     // TRUST14: the padlock owns the leftmost site-info slot — it shows
     // the connection/trust verdict (SitePadlockButton), while the
     // shield that used to sit here moved onto the navigation toolbar.

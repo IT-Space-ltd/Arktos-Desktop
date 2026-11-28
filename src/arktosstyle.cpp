@@ -119,6 +119,11 @@ public:
     {
         if (metric == PM_ToolBarFrameWidth)
             return 0;
+        // THEM04: the modern kit's indicator-to-text gap — the base
+        // styles crowd the label against the box.
+        if (metric == PM_CheckBoxLabelSpacing
+                || metric == PM_RadioButtonLabelSpacing)
+            return 8;
         return QProxyStyle::pixelMetric(metric, option, widget);
     }
 
@@ -151,6 +156,89 @@ public:
         // seam instead.
         if (element == PE_FrameTabBarBase)
             return;
+        // THEM04 — checkboxes and radios paint as the modern control
+        // kit: flat rounded squares / circles on the field color,
+        // the accent taking over when the state is on.  Replaces the
+        // base style's bevelled boxes — the single most dated note
+        // in a Preferences page.
+        if ((element == PE_IndicatorCheckBox
+             || element == PE_IndicatorRadioButton)
+                && painter) {
+            const bool radio = element == PE_IndicatorRadioButton;
+            const bool on = option->state & State_On;
+            const bool partial = !radio
+                && (option->state & State_NoChange);
+            const bool enabled = option->state & State_Enabled;
+            const bool hovered = option->state & State_MouseOver;
+            const QPalette &pal = option->palette;
+            const QColor accent = ArktosStyle::accentFillColor(pal);
+            const qreal side = 16.0;
+            QRectF box(option->rect.center().x() - side / 2.0,
+                       option->rect.center().y() - side / 2.0,
+                       side, side);
+            painter->save();
+            painter->setRenderHint(QPainter::Antialiasing);
+            const qreal radius = radio ? side / 2.0 : 4.0;
+            if (on || partial) {
+                // Filled accent surface; the glyph inside is the
+                // on-accent check or the partial dash.  Radios keep
+                // the field-colored center — the dot IS the fill's
+                // negative, matching the current platform kits.
+                painter->setPen(Qt::NoPen);
+                painter->setBrush(enabled ? accent
+                    : ArktosStyle::blend(pal.color(QPalette::Window),
+                                         pal.color(QPalette::WindowText),
+                                         0.18));
+                painter->drawRoundedRect(box, radius, radius);
+                const QColor glyph = ArktosStyle::onAccentColor(pal);
+                if (radio) {
+                    // The radio dot is the accent fill's negative —
+                    // the field color punching through, which reads
+                    // as the classic ring-and-hole on every accent.
+                    painter->setBrush(pal.color(QPalette::Base));
+                    const qreal dot = 6.0;
+                    painter->drawEllipse(box.center(), dot / 2.0,
+                                         dot / 2.0);
+                } else if (partial) {
+                    QPen pen(glyph, 2.0, Qt::SolidLine,
+                             Qt::RoundCap);
+                    painter->setPen(pen);
+                    painter->drawLine(QPointF(box.left() + 4,
+                                              box.center().y()),
+                                      QPointF(box.right() - 3,
+                                              box.center().y()));
+                } else {
+                    // The check: two round-capped strokes — short
+                    // downstroke into the corner, long upstroke out.
+                    QPen pen(glyph, 2.0, Qt::SolidLine, Qt::RoundCap,
+                             Qt::RoundJoin);
+                    painter->setPen(pen);
+                    painter->drawLine(
+                        QPointF(box.left() + 4.0, box.top() + 8.6),
+                        QPointF(box.left() + 7.0, box.top() + 11.6));
+                    painter->drawLine(
+                        QPointF(box.left() + 7.0, box.top() + 11.6),
+                        QPointF(box.left() + 12.4, box.top() + 4.6));
+                }
+            } else {
+                // Resting empty control: field fill, hairline edge;
+                // hover tightens the edge toward the accent.
+                painter->setBrush(pal.color(QPalette::Base));
+                QColor edge = hovered
+                    ? accent
+                    : ArktosStyle::blend(
+                        pal.color(QPalette::Window),
+                        pal.color(QPalette::WindowText), 0.45);
+                if (!enabled)
+                    edge = ArktosStyle::blend(
+                        pal.color(QPalette::Window),
+                        pal.color(QPalette::WindowText), 0.15);
+                painter->setPen(QPen(edge, hovered ? 1.4 : 1.0));
+                painter->drawRoundedRect(box, radius, radius);
+            }
+            painter->restore();
+            return;
+        }
         // THEM02 §c — the strip's per-tab controls (close buttons,
         // the '+' new-tab button) get one flat rounded hover instead
         // of the base style's bevelled auto-raise frame.  The tor
@@ -345,7 +433,9 @@ private:
             card = card.adjusted(1, 1, -1, -1);
         }
 
-        const qreal radius = railRow ? 5 : 6;
+        // THEM04: the corner language of the modern kit — the merge
+        // tab and the rail row share the control radius family.
+        const qreal radius = railRow ? 6 : 8;
         QPainterPath outline = railRow
             ? QPainterPath()
             : tabCardOutline(card, tab->shape, radius);
@@ -450,8 +540,15 @@ QColor ArktosStyle::selectionTextColor(const QPalette &palette)
 QColor ArktosStyle::accentFillColor(const QPalette &palette)
 {
     const QColor accent = palette.color(QPalette::Accent);
-    return accent.isValid() ? accent
-                            : palette.color(QPalette::Highlight);
+    // THEM04: a pure-black Accent is never a deliberate platform
+    // choice — it is what the role resolves to where the platform
+    // theme predates it (the role only exists since Qt 6.6) and the
+    // zero brush reads as valid black.  Treat it as missing and let
+    // Highlight — set deliberately in every palette family here —
+    // carry the accent instead.
+    if (accent.isValid() && accent != QColor(Qt::black))
+        return accent;
+    return palette.color(QPalette::Highlight);
 }
 
 QColor ArktosStyle::onAccentColor(const QPalette &palette)
@@ -717,6 +814,8 @@ QColor ArktosStyle::torDimTextColor()
     return QColor(0xb9, 0xae, 0xcf);
 }
 
+static QString modernControlsSheet(const QPalette &palette);
+
 QString ArktosStyle::chromeStyleSheet()
 {
     const QPalette palette = qApp ? qApp->palette() : QPalette();
@@ -753,7 +852,8 @@ QString ArktosStyle::chromeStyleSheet()
         // hairline edge, Small pad around the list, a softly rounded
         // Highlight selection, and the same hairline separator.
         "QMenu { border: 1px solid %1; padding: %2px; }"
-        "QMenu::item { padding: %2px 20px; border-radius: 3px; }"
+        "QMenu::item { padding: %2px 20px; border-radius: 4px;"
+        " margin: 1px 5px; }"
         "QMenu::item:selected { background: %3; color: %6; }"
         "QMenu::separator { height: 1px; background: %1;"
         " margin: %2px %2px; }"
@@ -792,7 +892,176 @@ QString ArktosStyle::chromeStyleSheet()
         .arg(highlight)
         .arg(Spacing::Medium)
         .arg(hover)
-        .arg(onHighlight);
+        .arg(onHighlight)
+        + modernControlsSheet(palette);
+}
+
+// THEM04 — the modern control recipe.  The sheet above flattens the
+// browser's own chrome surfaces; this one replaces the base style's
+// bevelled control kit (Fusion's boxed buttons, inset fields, chunky
+// arrowed scrollbars) with the flat rounded language every current
+// platform converged on.  Everything resolves from the live palette,
+// so light, dark, forced-scheme and the tor window's violet palette
+// all re-derive the same recipe in their own colors.
+//
+// The recipe in one paragraph: controls are flat fills that step
+// through hover/pressed washes instead of bevels; corners round at
+// 5-6px (the location bar goes full pill); borders are palette
+// hairlines that flip to the accent on focus; the default dialog
+// button is the accent fill; scrollbars shrink to a thin rounded
+// thumb with no arrow buttons; list/tree selections round.
+static QString modernControlsSheet(const QPalette &palette)
+{
+    const QString separator = ArktosStyle::separatorColor(palette).name();
+    const QString hover = ArktosStyle::hoverColor(palette).name();
+    const QString pressed = ArktosStyle::pressedColor(palette).name();
+    // Fields sit on Base; the resting border is a step stronger than
+    // the chrome hairline so the field edge reads at small radius.
+    const QString fieldBorder = ArktosStyle::blend(
+        palette.color(QPalette::Window),
+        palette.color(QPalette::WindowText), 0.30).name();
+    const QString accent =
+        ArktosStyle::accentFillColor(palette).name();
+    const QString onAccent =
+        ArktosStyle::onAccentColor(palette).name();
+    // Accent steps for the default button's hover/pressed — toward
+    // black in small amounts, which deepens without shifting hue.
+    const QString accentHover = ArktosStyle::blend(
+        ArktosStyle::accentFillColor(palette), QColor(Qt::black),
+        0.12).name();
+    const QString accentPressed = ArktosStyle::blend(
+        ArktosStyle::accentFillColor(palette), QColor(Qt::black),
+        0.22).name();
+    // Scrollbar thumb: visible at rest, stronger on hover — both
+    // alpha-free mixes so the compositor never has to blend the bar.
+    // The resting button fill sits one step below the hover wash —
+    // rest/hover/pressed read as three distinct depths.
+    const QString buttonFill = ArktosStyle::blend(
+        palette.color(QPalette::Window),
+        palette.color(QPalette::WindowText), 0.045).name();
+    const QString thumb = ArktosStyle::blend(
+        palette.color(QPalette::Window),
+        palette.color(QPalette::WindowText), 0.22).name();
+    const QString thumbHover = ArktosStyle::blend(
+        palette.color(QPalette::Window),
+        palette.color(QPalette::WindowText), 0.36).name();
+    const QString highlight =
+        palette.color(QPalette::Highlight).name();
+    const QString onHighlight =
+        ArktosStyle::selectionTextColor(palette).name();
+    const QString disabledText = palette.color(
+        QPalette::Disabled, QPalette::WindowText).name();
+    const QString base = palette.color(QPalette::Base).name();
+    const QString windowText =
+        palette.color(QPalette::WindowText).name();
+    // Tooltips ride the window surface rather than the legacy
+    // pale-yellow ToolTipBase — the yellowing box is a Qt4-era tell.
+    const QString toolTipBase =
+        palette.color(QPalette::Window).name();
+    const QString toolTipText =
+        palette.color(QPalette::WindowText).name();
+    return QString::fromLatin1(
+        // Push buttons: flat rounded fill, washing deeper through
+        // hover and press.  The resting fill is the hover wash at
+        // rest strength — visible as a surface, quiet enough not to
+        // box the dialog.
+        "QPushButton { padding: 5px 14px; border: none;"
+        " border-radius: 6px; background: %2; color: %12; }"
+        "QPushButton:hover { background: %3; }"
+        "QPushButton:pressed { background: %4; }"
+        "QPushButton:disabled { color: %11; background: %2; }"
+        // The dialog's default button wears the accent — the one
+        // colored control in the kit, matching every current HIG.
+        "QPushButton:default { background: %5; color: %6; }"
+        "QPushButton:default:hover { background: %7; }"
+        "QPushButton:default:pressed { background: %8; }"
+        "QPushButton:focus { border: none; }"
+        // Text fields and spin/combo boxes: hairline-edged rounded
+        // slots on Base; the border flips to the accent on focus —
+        // the modern focus ring in one color step.
+        "QLineEdit, QAbstractSpinBox, QComboBox {"
+        " border: 1px solid %9; border-radius: 5px;"
+        " padding: 3px 6px; background: %10; color: %12;"
+        " selection-background-color: %13;"
+        " selection-color: %14; }"
+        "QLineEdit:focus, QAbstractSpinBox:focus, QComboBox:focus {"
+        " border: 1px solid %5; }"
+        "QLineEdit:disabled, QAbstractSpinBox:disabled {"
+        " color: %11; }"
+        "QPlainTextEdit, QTextEdit { border: 1px solid %1;"
+        " border-radius: 5px; }"
+        // The omnibox is the browser's signature control — a full
+        // pill.  The radius reads large deliberately; Qt clamps it
+        // to half the field height, so the pill tracks the font.
+        "QLineEdit#locationBar { border-radius: 15px;"
+        " padding: 3px 12px; }"
+        // Combo dropdown arrow area flattens into the field.
+        "QComboBox::drop-down { border: none; width: 18px; }"
+        // Scrollbars: a thin rounded thumb floating on no track —
+        // no arrow buttons, no page panels.  The 10px slot margins
+        // shrink the visible thumb to ~6px, the current cross-
+        // platform resting thickness.
+        "QScrollBar:vertical { background: transparent; width: 10px;"
+        " margin: 0; }"
+        "QScrollBar:horizontal { background: transparent;"
+        " height: 10px; margin: 0; }"
+        "QScrollBar::handle:vertical { background: %15;"
+        " border-radius: 3px; min-height: 24px;"
+        " margin: 1px 2px; }"
+        "QScrollBar::handle:horizontal { background: %15;"
+        " border-radius: 3px; min-width: 24px;"
+        " margin: 2px 1px; }"
+        "QScrollBar::handle:hover { background: %16; }"
+        "QScrollBar::handle:pressed { background: %16; }"
+        "QScrollBar::add-line, QScrollBar::sub-line {"
+        " width: 0; height: 0; border: none; background: none; }"
+        "QScrollBar::add-page, QScrollBar::sub-page {"
+        " background: none; }"
+        // NOTE: checkboxes and radios deliberately get NO rules
+        // here — any matching rule makes QStyleSheetStyle take over
+        // indicator painting with its own primitive glyph kit
+        // (solid disc / boxed check), preempting the proxy's accent
+        // indicators.  Their text gap is the proxy's pixelMetric.
+        // Tooltips: soft rounded cards instead of the bevelled
+        // yellowing box.
+        "QToolTip { border: 1px solid %1; border-radius: 6px;"
+        " padding: 5px 8px; background: %17; color: %18; }"
+        // Header rows (downloads, history, site data) flatten to
+        // the window surface with a single hairline underneath.
+        "QHeaderView::section { background: transparent;"
+        " border: none; border-bottom: 1px solid %1;"
+        " padding: 4px 6px; }"
+        // List and tree rows round their selection — the sharp
+        // full-bleed rectangle is the most dated note in item
+        // views.  The margin keeps rows from kissing.
+        "QTreeView::item, QListView::item { border-radius: 4px;"
+        " padding: 1px 2px; }"
+        "QTreeView::item:selected, QListView::item:selected {"
+        " background: %13; color: %14; }"
+        // Progress bars (downloads): thin rounded track, accent
+        // chunk.
+        "QProgressBar { border: none; border-radius: 4px;"
+        " background: %2; max-height: 8px; text-align: center; }"
+        "QProgressBar::chunk { border-radius: 4px;"
+        " background: %5; }")
+        .arg(separator)        // 1
+        .arg(buttonFill)       // 2 — resting button fill / track
+        .arg(hover)            // 3
+        .arg(pressed)          // 4
+        .arg(accent)           // 5
+        .arg(onAccent)         // 6
+        .arg(accentHover)      // 7
+        .arg(accentPressed)    // 8
+        .arg(fieldBorder)      // 9
+        .arg(base)             // 10
+        .arg(disabledText)     // 11
+        .arg(windowText)       // 12
+        .arg(highlight)        // 13
+        .arg(onHighlight)      // 14
+        .arg(thumb)            // 15
+        .arg(thumbHover)       // 16
+        .arg(toolTipBase)      // 17
+        .arg(toolTipText);     // 18
 }
 
 QString ArktosStyle::torBarStyleSheet()
