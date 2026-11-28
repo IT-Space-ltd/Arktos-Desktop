@@ -1020,6 +1020,21 @@ static QString modernControlsSheet(const QPalette &palette)
     const QString disabledText = palette.color(
         QPalette::Disabled, QPalette::WindowText).name();
     const QString base = palette.color(QPalette::Base).name();
+#if defined(Q_OS_MACOS)
+    // THEM04/mac: the omnibox lives inside the native unified
+    // NSToolbar — a vibrant material, not a painted surface.  An
+    // opaque fill is a foreign slab on it; dropping the pill's fill
+    // to ~70% alpha lets the frosted material show through, which is
+    // exactly what Safari's field does.  Every other platform's
+    // toolbar is flat paint, where opaque is the consistent choice.
+    const QColor pillColor = palette.color(QPalette::Base);
+    const QString locationFill = QString::fromLatin1(
+        "rgba(%1, %2, %3, 178)")
+        .arg(pillColor.red()).arg(pillColor.green())
+        .arg(pillColor.blue());
+#else
+    const QString locationFill = base;
+#endif
     const QString windowText =
         palette.color(QPalette::WindowText).name();
     // Tooltips ride the window surface rather than the legacy
@@ -1062,7 +1077,7 @@ static QString modernControlsSheet(const QPalette &palette)
         // pill.  The radius reads large deliberately; Qt clamps it
         // to half the field height, so the pill tracks the font.
         "QLineEdit#locationBar { border-radius: 15px;"
-        " padding: 3px 12px; }"
+        " padding: 3px 12px; background: %19; }"
         // Combo dropdown arrow area flattens into the field.
         "QComboBox::drop-down { border: none; width: 18px; }"
         // Scrollbars: a thin rounded thumb floating on no track —
@@ -1129,7 +1144,8 @@ static QString modernControlsSheet(const QPalette &palette)
         .arg(thumb)            // 15
         .arg(thumbHover)       // 16
         .arg(toolTipBase)      // 17
-        .arg(toolTipText);     // 18
+        .arg(toolTipText)      // 18
+        .arg(locationFill);    // 19
 }
 
 QString ArktosStyle::torBarStyleSheet()
