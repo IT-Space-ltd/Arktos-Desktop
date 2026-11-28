@@ -33,7 +33,7 @@ include(../BuildProcess/install.pri)
 
 include(src.pri)
 
-SOURCES += main.cpp
+SOURCES += main.cpp smoke.cpp
 
 DESTDIR = ../
 

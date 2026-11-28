@@ -97,6 +97,7 @@ FORMS += \
     $$PWD/settings.ui
 HEADERS += \
     $$PWD/aboutdialog.h \
+    $$PWD/smoke.h \
     $$PWD/acceptlanguagedialog.h \
     $$PWD/addressdialog.h \
     $$PWD/argon2id.h \
