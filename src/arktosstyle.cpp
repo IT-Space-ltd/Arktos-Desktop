@@ -22,6 +22,7 @@
 #include "browsertheme.h"
 
 #include <qapplication.h>
+#include <qcheckbox.h>
 #include <qfontmetrics.h>
 #include <qframe.h>
 #include <qmath.h>
@@ -124,6 +125,14 @@ public:
         if (metric == PM_CheckBoxLabelSpacing
                 || metric == PM_RadioButtonLabelSpacing)
             return 8;
+        // THEM05: the switch needs a wider, slightly taller slot than
+        // the square box it replaces — the track is 36x20 inside.
+        // View-delegate boxes pay the same allocation for a classic
+        // square, a small spacing tax for one consistent grid.
+        if (metric == PM_IndicatorWidth)
+            return 40;
+        if (metric == PM_IndicatorHeight)
+            return 22;
         return QProxyStyle::pixelMetric(metric, option, widget);
     }
 
@@ -172,6 +181,65 @@ public:
             const bool hovered = option->state & State_MouseOver;
             const QPalette &pal = option->palette;
             const QColor accent = ArktosStyle::accentFillColor(pal);
+            // THEM05: a standalone checkbox is a settings toggle —
+            // paint it as the modern switch (pill track + knob).
+            // Delegate-drawn boxes inside item views keep the classic
+            // square: those are multi-select row marks, not toggles,
+            // and a track-per-row reads as noise in a data table.
+            if (!radio && qobject_cast<const QCheckBox *>(widget)) {
+                const qreal trackW = 34.0, trackH = 20.0;
+                QRectF track(
+                    option->rect.center().x() - trackW / 2.0,
+                    option->rect.center().y() - trackH / 2.0,
+                    trackW, trackH);
+                const qreal knobD = 16.0, inset = 2.0;
+                const qreal travel = trackW - 2 * inset - knobD;
+                // knob position: left at rest, right when on, center
+                // for the partial third state.
+                const qreal knobX = track.left() + inset
+                    + (on ? travel : partial ? travel / 2.0 : 0.0);
+                painter->save();
+                painter->setRenderHint(QPainter::Antialiasing);
+                // Track: grey at rest, accent when on; partial mixes
+                // the two.  Hover deepens whichever is live; disabled
+                // pulls everything toward the window color.
+                QColor trackColor = on
+                    ? accent
+                    : ArktosStyle::blend(pal.color(QPalette::Window),
+                                         pal.color(QPalette::WindowText),
+                                         0.18);
+                if (partial)
+                    trackColor = ArktosStyle::blend(
+                        ArktosStyle::blend(
+                            pal.color(QPalette::Window),
+                            pal.color(QPalette::WindowText), 0.18),
+                        accent, 0.5);
+                if (hovered && enabled)
+                    trackColor = ArktosStyle::blend(
+                        trackColor, QColor(Qt::black), 0.08);
+                if (!enabled)
+                    trackColor = ArktosStyle::blend(
+                        trackColor, pal.color(QPalette::Window), 0.55);
+                painter->setPen(Qt::NoPen);
+                painter->setBrush(trackColor);
+                painter->drawRoundedRect(track, trackH / 2.0,
+                                         trackH / 2.0);
+                // Knob: the light disc riding the track — always
+                // near-white so it reads on both the grey and the
+                // accent, edged in the chrome hairline for light
+                // themes where white-on-grey needs definition.
+                QColor knob = QColor(0xff, 0xff, 0xff);
+                if (!enabled)
+                    knob = ArktosStyle::blend(
+                        knob, pal.color(QPalette::Window), 0.35);
+                painter->setBrush(knob);
+                painter->setPen(QPen(
+                    ArktosStyle::separatorColor(pal), 0.8));
+                painter->drawEllipse(
+                    QRectF(knobX, track.top() + inset, knobD, knobD));
+                painter->restore();
+                return;
+            }
             const qreal side = 16.0;
             QRectF box(option->rect.center().x() - side / 2.0,
                        option->rect.center().y() - side / 2.0,
