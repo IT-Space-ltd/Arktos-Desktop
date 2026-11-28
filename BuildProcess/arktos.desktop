@@ -43,5 +43,5 @@ Keywords[fr_FR]=Internet;WWW;Navigateur;Web;
 Keywords[gl]=Internet;WWW;Navegador;Web;
 Keywords[nl]=Internet;WWW;Browser;Web;
 StartupNotify=true
-StartupWMClass=arktos
+StartupWMClass=com.arktos_browser.Arktos
 SingleMainWindow=false
