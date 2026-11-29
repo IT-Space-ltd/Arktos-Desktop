@@ -992,141 +992,14 @@ int main(int argc, char **argv)
     // child's boot sees the marker and wipes in main() before the
     // application object — and therefore any profile or WebContents —
     // exists.  Its assertions below then run on the fresh boot.
-    if (args.contains(QLatin1String("--profile-wipe-arm-smoke"))) {
-        int failures = 0;
-        const auto wipeCheck = [&failures](bool ok, const char *what) {
-            qInfo() << "profile-wipe-smoke:" << what
-                    << (ok ? "PASS" : "FAIL");
-            if (!ok)
-                ++failures;
-        };
-        // Seed the stores a profile wipe must catch — history writes
-        // through to the data-dir store, the cookie lands in the
-        // persistent profile's Network/ tree.
-        HistoryManager::instance()->addHistoryEntry(
-            QLatin1String("http://wipe-seed.test/"));
-        CookieJar *jar =
-            CookieJar::instance(BrowserProfile::normalProfile());
-        jar->setCookies({QNetworkCookie("wipe-seed", "1")});
-        // setCookie is async IPC into the profile's network context —
-        // give it a beat to land before this process exits.
-        QEventLoop flushLoop;
-        QTimer::singleShot(600, &flushLoop, &QEventLoop::quit);
-        flushLoop.exec();
-        wipeCheck(ProfileMenuActions::scheduleProfileWipe()
-                      && ProfileMenuActions::wipePending(),
-                  "arm wrote the wipe marker");
-        return failures ? 1 : 0;
-    }
+    if (args.contains(QLatin1String("--profile-wipe-arm-smoke")))
+        return profileWipeArmSmoke();
 
-    if (args.contains(QLatin1String("--profile-wipe-child-smoke"))) {
-        int failures = 0;
-        const auto wipeCheck = [&failures](bool ok, const char *what) {
-            qInfo() << "profile-wipe-smoke:" << what
-                    << (ok ? "PASS" : "FAIL");
-            if (!ok)
-                ++failures;
-        };
-        // The wipe ran before the application object existed — every
-        // store that outlived it is a bug.
-        wipeCheck(!ProfileMenuActions::wipePending(),
-                  "marker consumed by the boot wipe");
-        wipeCheck(QSettings()
-                      .value(QLatin1String("profilewipe/seed")).isNull(),
-                  "settings wiped");
-        wipeCheck(!QFile::exists(BrowserPaths::dataFilePath(
-                      QLatin1String("profile-wipe-seed.txt"))),
-                  "data-dir seed file removed");
-        const QString cacheRoot = QStandardPaths::writableLocation(
-            QStandardPaths::CacheLocation);
-        wipeCheck(!QFile::exists(cacheRoot
-                      + QLatin1String("/profile-wipe-seed.txt")),
-                  "cache-dir seed file removed");
-        wipeCheck(!HistoryManager::instance()->historyContains(
-                      QLatin1String("http://wipe-seed.test/")),
-                  "history wiped");
-        const QString profileStorage =
-            BrowserProfile::normalProfile()->persistentStoragePath();
-        wipeCheck(!QFile::exists(profileStorage
-                      + QLatin1String("/Network/Cookies")),
-                  "cookie store wiped");
-        wipeCheck(CookieJar::instance(BrowserProfile::normalProfile())
-                      ->cookies().isEmpty(),
-                  "cookie mirror empty");
-        return failures ? 1 : 0;
-    }
+    if (args.contains(QLatin1String("--profile-wipe-child-smoke")))
+        return profileWipeChildSmoke();
 
-    if (args.contains(QLatin1String("--profile-wipe-smoke"))) {
-        int failures = 0;
-        const auto wipeCheck = [&failures](bool ok, const char *what) {
-            qInfo() << "profile-wipe-smoke:" << what
-                    << (ok ? "PASS" : "FAIL");
-            if (!ok)
-                ++failures;
-        };
-        // Seed the store the children inherit — a settings key plus
-        // marker files in the data and cache roots.
-        {
-            QSettings settings;
-            settings.setValue(QLatin1String("profilewipe/seed"),
-                              QLatin1String("present"));
-            settings.sync();
-        }
-        const QString dataSeed = BrowserPaths::dataFilePath(
-            QLatin1String("profile-wipe-seed.txt"));
-        {
-            QFile file(dataSeed);
-            if (file.open(QIODevice::WriteOnly))
-                file.write("seed\n");
-        }
-        const QString cacheRoot = QStandardPaths::writableLocation(
-            QStandardPaths::CacheLocation);
-        QDir().mkpath(cacheRoot);
-        const QString cacheSeed =
-            cacheRoot + QLatin1String("/profile-wipe-seed.txt");
-        {
-            QFile file(cacheSeed);
-            if (file.open(QIODevice::WriteOnly))
-                file.write("seed\n");
-        }
-        wipeCheck(QFile::exists(dataSeed) && QFile::exists(cacheSeed),
-                  "seed files landed");
-
-        const auto runChild = [](const QString &flag) {
-            QProcess child;
-            child.setProcessChannelMode(QProcess::ForwardedChannels);
-            child.start(QCoreApplication::applicationFilePath(),
-                        QStringList() << flag);
-            if (!child.waitForFinished(120000))
-                return -1;
-            return child.exitStatus() == QProcess::NormalExit
-                ? child.exitCode() : -1;
-        };
-        wipeCheck(runChild(QLatin1String("--profile-wipe-arm-smoke"))
-                      == 0,
-                  "arm child scheduled the wipe and exited");
-        wipeCheck(ProfileMenuActions::wipePending(),
-                  "marker survived the arm child's exit");
-        wipeCheck(runChild(QLatin1String("--profile-wipe-child-smoke"))
-                      == 0,
-                  "wipe child booted onto the marker and wiped");
-        wipeCheck(!ProfileMenuActions::wipePending(), "marker removed");
-        wipeCheck(!QFile::exists(dataSeed), "data seed removed");
-        wipeCheck(!QFile::exists(cacheSeed), "cache seed removed");
-        // The child's fresh boot may have re-created the settings
-        // file — the seeded key is what must not survive.  Read the
-        // file directly so a stale conf cache cannot mask the wipe.
-        QString settingsContent;
-        QFile settingsFile(QSettings().fileName());
-        if (settingsFile.open(QIODevice::ReadOnly))
-            settingsContent = QString::fromUtf8(settingsFile.readAll());
-        wipeCheck(!settingsContent.contains(
-                      QLatin1String("profilewipe")),
-                  "seeded settings key gone");
-        qInfo() << "profile-wipe-smoke:"
-                << (failures == 0 ? "PASS" : "FAIL");
-        return failures ? 1 : 0;
-    }
+    if (args.contains(QLatin1String("--profile-wipe-smoke")))
+        return profileWipeSmoke();
 
     // TOR02: `arktos --tor` is a standalone process running the real
     // browser UI — every request exits through the managed daemon's

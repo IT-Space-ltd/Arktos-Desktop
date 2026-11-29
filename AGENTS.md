@@ -19,3 +19,21 @@ smoke-split files: zero leaks, zero use-after-free, zero real issues.
 qmake-based. `cd src && make -j$(nproc)`. main.cpp is ~20k lines —
 full-TU recompiles are slow; smoke harnesses live in smoke.cpp
 (split phase 1) precisely to isolate that cost.
+
+## CMake (parallel build system — migration in progress)
+qmake is canonical; CMakeLists.txt is the Linux-leg proof (step 1+2).
+Build: `~/.local/bin/cmake -B build-cmake -S .
+-DCMAKE_PREFIX_PATH=/home/szefi/Qt/6.12.0/gcc_64 -DCMAKE_BUILD_TYPE=Release`
+then `~/.local/bin/cmake --build build-cmake -j2`.  Memory cap: -j2
+(main.cpp/smoke.cpp are ~1GB-class TUs).  Not yet ported: install
+rules, translations, mac bundle data, windows manifest, servo.
+
+## main.cpp split — extraction shapes
+Phase-2 extractions move inline `--*-smoke` blocks from main() into
+smoke.cpp in one of two shapes:
+- synchronous run-and-return: `int xSmoke()` zero-param or with
+  collaborators; dispatch becomes `if (...) return xSmoke();`
+- async arm-and-continue: `void xSmokeSetup(BrowserApplication &app,
+  ...)`, reference-capture semantics preserved exactly.
+Every move must be verified byte-identical modulo the 4-space dedent
+before compiling; compile cycle is ~12 min for main.cpp+smoke.cpp.
