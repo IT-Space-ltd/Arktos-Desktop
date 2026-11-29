@@ -1,0 +1,112 @@
+# smoke.yml — run the in-tree smoke harnesses per push.
+#
+# The harnesses are self-fixturing (loopback servers, in-process
+# fixture documents) but the engine ones need a real display-backed
+# Chromium, so everything runs under xvfb.  The initial subset is the
+# fast, fully-local modes — extend SMOKE_SET as more modes are proven
+# in CI (network-dependent ones like the tor legs stay out: runners
+# have no tor consensus access guarantee).
+#
+# Memory note: chromium engine instances are heavy; modes run strictly
+# serially so peak usage stays bounded.
+
+name: Smoke
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.12.0'
+          modules: 'qtwebengine qt5compat qtwebchannel qtpositioning qtserialport'
+          aqtversion: '>=3.3.0'
+          cache: true
+
+      - name: Derive QTDIR
+        run: |
+          QMAKE="$(command -v qmake || true)"
+          [ -n "$QMAKE" ] || { echo "no qmake on PATH" >&2; exit 1; }
+          QTDIR="$(dirname "$(dirname "$(readlink -f "$QMAKE")")")"
+          echo "QTDIR=$QTDIR" >> "$GITHUB_ENV"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            src/adblock/rust
+            src/rustcore
+            src/rustdl
+          key: smoke-rust
+
+      - name: Build rust ffi archives
+        run: |
+          cargo build --release --manifest-path src/adblock/rust/Cargo.toml
+          cargo build --release --manifest-path src/rustcore/Cargo.toml
+          cargo build --release --manifest-path src/rustdl/Cargo.toml
+
+      - name: qmake + build
+        # servo is auto-disabled: the embed artifact is absent by
+        # design here — the smoke matrix exercises the Chromium
+        # backend only.
+        run: |
+          cd src
+          "$QTDIR/bin/qmake" src.pro
+          make -j"$(nproc)"
+
+      - name: Install runtime deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb libevent-2.1-7 \
+              libnss3 libxkbcommon0 libasound2t64
+
+      - name: Run smoke subset
+        env:
+          QT_QPA_PLATFORM: xcb
+          XDG_DATA_HOME: /tmp/arktos-smoke-data
+          XDG_CACHE_HOME: /tmp/arktos-smoke-cache
+          XDG_CONFIG_HOME: /tmp/arktos-smoke-config
+        run: |
+          set -o pipefail
+          # mode|timeout pairs — serial execution, bounded memory
+          SMOKE_SET="
+          --vault-smoke|300
+          --sandbox-smoke|300
+          --engine-smoke|600
+          --startpage-smoke|600
+          --bookmarks-smoke|600
+          --cookie-smoke|600
+          "
+          failures=0
+          for entry in $SMOKE_SET; do
+            mode="${entry%%|*}"
+            limit="${entry##*|}"
+            [ -n "$mode" ] || continue
+            echo "=== $mode (timeout ${limit}s)"
+            if xvfb-run -a timeout "$limit" ./arktos "$mode" \
+                > "/tmp/smoke-$(echo "$mode" | tr -d -).log" 2>&1; then
+              echo "PASS $mode"
+            else
+              rc=$?
+              echo "FAIL $mode (rc=$rc) — tail:"
+              tail -30 "/tmp/smoke-$(echo "$mode" | tr -d -).log"
+              failures=$((failures + 1))
+            fi
+          done
+          echo "smoke failures: $failures"
+          [ "$failures" -eq 0 ]
+
+      - name: Upload smoke logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-logs
+          path: /tmp/smoke-*.log
+          retention-days: 7
