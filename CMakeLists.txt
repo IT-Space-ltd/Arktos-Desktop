@@ -82,7 +82,6 @@ set(SOURCES
     src/engine/engineregistry.cpp
     src/engine/enginetab.cpp
     src/engine/navigationpolicy.cpp
-    src/engine/servobackend.cpp
     src/engine/webenginebackend.cpp
     src/enginecaps.cpp
     src/extensions/declarativenetrequest.cpp
@@ -274,6 +273,30 @@ target_include_directories(arktos PRIVATE
 
 target_compile_options(arktos PRIVATE -Wall -Wextra -Wdeprecated
     -Wdeprecated-declarations)
+
+# ---- servo backend: mirrors engine.pri — compiled only when a ----
+# servo-embed cdylib artifact exists on disk (or ARKTOS_SERVO=ON).
+option(ARKTOS_SERVO_FORCE "Compile the servo backend even without artifacts" OFF)
+set(SERVO_EMBED_DIR ${CMAKE_CURRENT_SOURCE_DIR}/spikes/servo/servo-embed)
+set(SERVO_ARTIFACT_FOUND FALSE)
+foreach(profile debug release)
+    foreach(libname libservo_embed.so libservo_embed.dylib servo_embed.dll)
+        if(EXISTS ${SERVO_EMBED_DIR}/target/${profile}/${libname})
+            set(SERVO_ARTIFACT_FOUND TRUE)
+        endif()
+    endforeach()
+endforeach()
+if(SERVO_ARTIFACT_FOUND OR ARKTOS_SERVO_FORCE)
+    target_sources(arktos PRIVATE src/engine/servobackend.cpp)
+    target_compile_definitions(arktos PRIVATE ARKTOS_SERVO)
+    target_include_directories(arktos PRIVATE ${SERVO_EMBED_DIR}/include)
+else()
+    # AUTOMOC text-scans includes regardless of the ifdefs guarding
+    # them, so without this it mocs servobackend.h and the link dies
+    # on the missing vtable — qmake never sees the header at all.
+    set_source_files_properties(src/engine/servobackend.h
+        PROPERTIES SKIP_AUTOMOC ON)
+endif()
 
 # ---- rust ffi archives: auto-detected on-disk exactly like qmake ----
 set(RUST_LIBS "")
