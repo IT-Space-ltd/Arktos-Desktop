@@ -83,6 +83,7 @@ jobs:
           --startpage-smoke|600
           --bookmarks-smoke|600
           --cookie-smoke|600
+          --icons-smoke|600
           "
           failures=0
           for entry in $SMOKE_SET; do

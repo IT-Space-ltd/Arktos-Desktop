@@ -18,6 +18,7 @@
 #include <functional>
 
 class BrowserApplication;
+class CookieJar;
 class WebView;
 struct AdBlockDecision;
 
@@ -62,6 +63,8 @@ int bidiSmoke(BrowserApplication &application, WebView *view);
 int bidiSourcesSmoke(BrowserApplication &application, WebView *view);
 int browserAuditSmoke(BrowserApplication &application, WebView *appView, bool bare);
 int engineSmoke();
+int iconsSmoke();
+void cookieSmokeSetup(BrowserApplication &application, CookieJar *cookieJar);
 int pingSpotterSmoke(BrowserApplication &application, WebView *view);
 QSet<QString> processRemoteEndpoints();
 qint64 processTreeRssKb();
