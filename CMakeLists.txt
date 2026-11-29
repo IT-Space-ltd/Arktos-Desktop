@@ -1,0 +1,306 @@
+# CMakeLists.txt — parallel CMake build for Arktos Desktop.
+#
+# MIGRATION STATUS (step 1+2 of the migration plan): Linux-leg proof.
+# qmake remains the canonical build system — this file is validated
+# against it but is NOT yet wired into any packaging leg.  Do not
+# delete the qmake files until all four legs (linux, flatpak, windows
+# cross, macos) run green on CMake for a while.
+#
+# What this covers: the full application compile + link on Linux,
+# including the rust ffi archives (auto-detected exactly like qmake
+# does — default-on when the built artifacts exist).
+# What it does NOT cover yet: install rules, translations (.qm
+# generation), macOS bundle data, the windows manifest, servo.
+#
+# Build:  cmake -B build-cmake -S . && cmake --build build-cmake -j2
+# (memory cap: -j2 — main.cpp + smoke.cpp are ~1GB-class TUs)
+
+cmake_minimum_required(VERSION 3.24)
+project(arktos VERSION 1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTOUIC ON)
+set(CMAKE_AUTORCC ON)
+
+find_package(Qt6 REQUIRED COMPONENTS
+    Core Gui Widgets Network PrintSupport WebEngineWidgets
+    QuickWidgets WebChannel UiTools Core5Compat Svg DBus OpenGLWidgets
+    Qml Positioning)
+
+# ---- sources: ground truth mirrored from the qmake compile set ----
+set(SRCDIR ${CMAKE_CURRENT_SOURCE_DIR}/src)
+set(SOURCES
+    src/aboutdialog.cpp
+    src/acceptlanguagedialog.cpp
+    src/aceventnotifier.cpp
+    src/adblock/adblockdialog.cpp
+    src/adblock/adblockmanager.cpp
+    src/adblock/adblocknetwork.cpp
+    src/adblock/adblockpage.cpp
+    src/adblock/adblockpresets.cpp
+    src/adblock/adblockpresetsdialog.cpp
+    src/adblock/adblockrequestinterceptor.cpp
+    src/adblock/adblockresourcehandler.cpp
+    src/adblock/adblockrule.cpp
+    src/adblock/adblockrustengine.cpp
+    src/adblock/adblockschemeaccesshandler.cpp
+    src/adblock/adblocksubscription.cpp
+    src/addressdialog.cpp
+    src/arktosstyle.cpp
+    src/autofilldialog.cpp
+    src/autofillmanager.cpp
+    src/autosaver.cpp
+    src/bidiclient.cpp
+    src/bidipanel.cpp
+    src/bookmarks/addbookmarkdialog.cpp
+    src/bookmarks/bookmarknode.cpp
+    src/bookmarks/bookmarksdialog.cpp
+    src/bookmarks/bookmarksmanager.cpp
+    src/bookmarks/bookmarksmenu.cpp
+    src/bookmarks/bookmarksmodel.cpp
+    src/bookmarks/bookmarkstoolbar.cpp
+    src/bookmarks/htmlbookmarkswriter.cpp
+    src/bookmarks/xbel/xbelreader.cpp
+    src/bookmarks/xbel/xbelwriter.cpp
+    src/browserapplication.cpp
+    src/browsermainwindow.cpp
+    src/browserpaths.cpp
+    src/browserprofile.cpp
+    src/browsertheme.cpp
+    src/clearbutton.cpp
+    src/clearprivatedata.cpp
+    src/commandpalette.cpp
+    src/containermanager.cpp
+    src/devtoolswindow.cpp
+    src/downloadgraph.cpp
+    src/downloadmanager.cpp
+    src/downloadworker.cpp
+    src/energysaver.cpp
+    src/engine/engineinterface.cpp
+    src/engine/engineregistry.cpp
+    src/engine/enginetab.cpp
+    src/engine/navigationpolicy.cpp
+    src/engine/servobackend.cpp
+    src/engine/webenginebackend.cpp
+    src/enginecaps.cpp
+    src/extensions/declarativenetrequest.cpp
+    src/extensions/extensionactionbar.cpp
+    src/extensions/extensionbackgroundhost.cpp
+    src/extensions/extensioncommands.cpp
+    src/extensions/extensioneventhub.cpp
+    src/extensions/extensionidlewatcher.cpp
+    src/extensions/extensionmanager.cpp
+    src/extensions/extensionnotificationcenter.cpp
+    src/extensions/extensionpagebridge.cpp
+    src/extensions/extensionrequestwatcher.cpp
+    src/extensions/extensionreviewdialog.cpp
+    src/extensions/extensionshimbackend.cpp
+    src/fingerprintprotector.cpp
+    src/history/history.cpp
+    src/history/historycompleter.cpp
+    src/history/historymanager.cpp
+    src/history/historyparser.cpp
+    src/locationbar/engineindicator.cpp
+    src/locationbar/locationbar.cpp
+    src/locationbar/locationbarsiteicon.cpp
+    src/locationbar/omniboxsuggestions.cpp
+    src/locationbar/popupblockerbutton.cpp
+    src/locationbar/privacyindicator.cpp
+    src/locationbar/readerbutton.cpp
+    src/locationbar/sitepadlock.cpp
+    src/locationbar/sitepanel.cpp
+    src/locationbar/siteshield.cpp
+    src/main.cpp
+    src/modelmenu.cpp
+    src/modeltoolbar.cpp
+    src/network/cookiejar/cookiedialog.cpp
+    src/network/cookiejar/cookieexceptionsdialog.cpp
+    src/network/cookiejar/cookieexceptionsmodel.cpp
+    src/network/cookiejar/cookiejar.cpp
+    src/network/cookiejar/cookiemodel.cpp
+    src/network/cookiejar/networkcookiejar/networkcookiejar.cpp
+    src/network/domainblocklist.cpp
+    src/network/fileaccesshandler.cpp
+    src/network/networkaccessmanager.cpp
+    src/network/networkdiskcache.cpp
+    src/network/networkproxyfactory.cpp
+    src/network/privacyrequestinterceptor.cpp
+    src/network/schemeaccesshandler.cpp
+    src/network/tlsverifier.cpp
+    src/network/trancolist.cpp
+    src/notesmodel.cpp
+    src/opensearch/opensearchdialog.cpp
+    src/opensearch/opensearchengine.cpp
+    src/opensearch/opensearchengineaction.cpp
+    src/opensearch/opensearchenginedelegate.cpp
+    src/opensearch/opensearchenginemodel.cpp
+    src/opensearch/opensearchmanager.cpp
+    src/opensearch/opensearchreader.cpp
+    src/opensearch/opensearchwriter.cpp
+    src/pdfsupport.cpp
+    src/pdfview.cpp
+    src/pdfworker.cpp
+    src/pictureinpicture.cpp
+    src/pipwindow.cpp
+    src/plaintexteditsearch.cpp
+    src/popupblocker.cpp
+    src/positionpicker.cpp
+    src/printpreviewdialog.cpp
+    src/profileavataractions.cpp
+    src/profileavatardialog.cpp
+    src/profilebutton.cpp
+    src/profileidentity.cpp
+    src/profilemanagerdialog.cpp
+    src/profilemenuactions.cpp
+    src/profileregistry.cpp
+    src/profilesettings.cpp
+    src/profilestore.cpp
+    src/profilevault.cpp
+    src/qrcodedialog.cpp
+    src/qrcodegen.cpp
+    src/readermode.cpp
+    src/readersanitizer.cpp
+    src/rustcorebridge.cpp
+    src/rustdownloadengine.cpp
+    src/sandbox/bwrapgenerator.cpp
+    src/sandbox/platformgenerators.cpp
+    src/sandbox/sandboxmanager.cpp
+    src/sandbox/sandboxpolicy.cpp
+    src/scriptblockinfobar.cpp
+    src/scriptcontrolmanager.cpp
+    src/searchbar.cpp
+    src/searchbutton.cpp
+    src/searchlineedit.cpp
+    src/securestore.cpp
+    src/settings.cpp
+    src/sidebargrip.cpp
+    src/sidebarpanel.cpp
+    src/sidebarpositionpicker.cpp
+    src/sitedecisionstore.cpp
+    src/smoke.cpp
+    src/sourcehighlighter.cpp
+    src/sourceviewer.cpp
+    src/statusbarwidgets.cpp
+    src/syncpairdialog.cpp
+    src/syncscheduler.cpp
+    src/synctabpresence.cpp
+    src/tabbar.cpp
+    src/tabbarcontroller.cpp
+    src/tabpositionpicker.cpp
+    src/tabpreview.cpp
+    src/tabwidget.cpp
+    src/themepicker.cpp
+    src/toolbarsearch.cpp
+    src/tor/torcircuitbutton.cpp
+    src/tor/torcircuitpanel.cpp
+    src/tor/torcontrol.cpp
+    src/tor/tormanager.cpp
+    src/tor/torrequestinterceptor.cpp
+    src/tor/torsocks5.cpp
+    src/tor/torstatusbanner.cpp
+    src/tor/tortitlebar.cpp
+    src/updatechecker.cpp
+    src/updatedialog.cpp
+    src/urlcleaner.cpp
+    src/useragent/useragentmenu.cpp
+    src/utils/arktosicon.cpp
+    src/utils/crashreporter.cpp
+    src/utils/edittableview.cpp
+    src/utils/edittreeview.cpp
+    src/utils/flowlayout.cpp
+    src/utils/languagemanager.cpp
+    src/utils/lineedit.cpp
+    src/utils/safetext.cpp
+    src/utils/scopeshortcuts.cpp
+    src/utils/singleapplication.cpp
+    src/utils/squeezelabel.cpp
+    src/utils/terminationsignalhandler.cpp
+    src/utils/treesortfilterproxymodel.cpp
+    src/vaultdialogs.cpp
+    src/webactionmapper.cpp
+    src/webpage.cpp
+    src/webpermissionmanager.cpp
+    src/webview.cpp
+    src/webviewcontroller.cpp
+    src/webviewsearch.cpp
+    /home/szefi/Documents/Github/Arktos/Arktos-Desktop/tools/htmlToXBel/converter.cpp
+)
+
+set(RESOURCES
+    src/data/data.qrc
+    src/data/graphics/graphics.qrc
+    src/htmls/htmls.qrc
+    src/icons/icons.qrc
+    src/data/searchengines/searchengines.qrc
+    src/useragent/useragents.qrc
+)
+
+qt_add_executable(arktos ${SOURCES} ${RESOURCES})
+
+target_compile_definitions(arktos PRIVATE
+    QT_NO_CAST_FROM_ASCII
+    QT_NO_CAST_TO_ASCII
+    QT_STRICT_ITERATORS
+    DATADIR="/usr/local/share"
+    PKGDATADIR="/usr/local/share/arktos"
+)
+
+# git version embedding (mirrors src.pri)
+find_package(Git QUIET)
+if(GIT_FOUND AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/.git/HEAD)
+    execute_process(COMMAND ${GIT_EXECUTABLE} log -n1 --pretty=format:%h
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        OUTPUT_VARIABLE GITVERSION OUTPUT_STRIP_TRAILING_WHITESPACE)
+    execute_process(COMMAND ${GIT_EXECUTABLE} log --pretty=format:%h
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        OUTPUT_VARIABLE GITLOGS)
+    string(REPLACE "\n" ";" GITLOGLIST "${GITLOGS}")
+    list(LENGTH GITLOGLIST GITCHANGENUMBER)
+    if(GITVERSION)
+        target_compile_definitions(arktos PRIVATE
+            GITVERSION=\"${GITVERSION}\"
+            GITCHANGENUMBER=\"${GITCHANGENUMBER}\")
+    endif()
+endif()
+
+target_include_directories(arktos PRIVATE
+    src src/utils src/adblock src/bookmarks src/bookmarks/xbel
+    src/engine src/extensions src/history src/locale src/locationbar
+    src/network src/network/cookiejar src/network/cookiejar/networkcookiejar
+    src/opensearch src/rustcore/include src/rustdl/include src/sandbox
+    src/tor src/useragent tools/htmlToXBel)
+
+target_compile_options(arktos PRIVATE -Wall -Wextra -Wdeprecated
+    -Wdeprecated-declarations)
+
+# ---- rust ffi archives: auto-detected on-disk exactly like qmake ----
+set(RUST_LIBS "")
+set(RUST_DEFS "")
+set(ADBLOCK_RUST_LIB
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/adblock/rust/target/release/libarktos_adblock_ffi.a)
+set(RUSTCORE_LIB
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/rustcore/target/release/libarktos_rustcore.a)
+set(RUSTDL_LIB
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/rustdl/target/release/libarktos_rustdl.a)
+if(EXISTS ${ADBLOCK_RUST_LIB})
+    list(APPEND RUST_LIBS ${ADBLOCK_RUST_LIB})
+    list(APPEND RUST_DEFS ARKTOS_ADBLOCK_RUST)
+endif()
+if(EXISTS ${RUSTCORE_LIB})
+    list(APPEND RUST_LIBS ${RUSTCORE_LIB})
+    list(APPEND RUST_DEFS ARKTOS_RUSTCORE)
+endif()
+if(EXISTS ${RUSTDL_LIB})
+    list(APPEND RUST_LIBS ${RUSTDL_LIB})
+    list(APPEND RUST_DEFS ARKTOS_RUSTDL)
+endif()
+target_compile_definitions(arktos PRIVATE ${RUST_DEFS})
+
+target_link_libraries(arktos PRIVATE
+    ${RUST_LIBS} dl m
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::PrintSupport
+    Qt6::WebEngineWidgets Qt6::QuickWidgets Qt6::WebChannel
+    Qt6::UiTools Qt6::Core5Compat Qt6::Svg Qt6::DBus
+    Qt6::OpenGLWidgets Qt6::Qml Qt6::Positioning)

@@ -6051,3 +6051,33 @@ void cookieSmokeSetup(BrowserApplication &application, CookieJar *cookieJar)
     cookiePoll->start(500);
 }
 
+// ---- async arm-and-continue smoke setups (batch extraction) ----
+
+void namSmokeSetup(BrowserApplication &application, NetworkAccessManager *networkAccessManager)
+{
+    QNetworkRequest request(QUrl::fromLocalFile(QStringLiteral("/etc/hostname")));
+    QNetworkReply *reply = networkAccessManager->get(request);
+    QObject::connect(reply, &QNetworkReply::finished, &application,
+                     [&application, reply]() {
+        qInfo() << "nam-smoke:" << reply->error() << reply->url();
+        application.exit(reply->error() == QNetworkReply::NoError ? 0 : 1);
+    });
+}
+
+void historySmokeSetup(BrowserApplication &application, WebView *view)
+{
+    QObject::connect(view, &QWebEngineView::loadFinished, &application,
+                     [view, &application](bool ok) {
+        if (!ok)
+            return;
+        const QString urlString = view->url().toString();
+        const bool found =
+            HistoryManager::instance()->historyContains(urlString);
+        qInfo() << "history-smoke:" << (found ? "PASS" : "FAIL") << urlString
+                << "entries:" << HistoryManager::instance()->history().count();
+        application.exit(found ? 0 : 1);
+    });
+    QTimer::singleShot(15000, &application,
+                       [&application]() { application.exit(1); });
+}
+

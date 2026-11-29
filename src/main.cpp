@@ -1575,35 +1575,15 @@ int main(int argc, char **argv)
     // Headless verification for MIG04: the app-side NAM performs a
     // local file:// GET through its proxy factory, disk cache, cookie
     // jar and Accept-Language injection.  Exits 0 on success.
-    if (args.contains(QLatin1String("--nam-smoke"))) {
-        QNetworkRequest request(QUrl::fromLocalFile(QStringLiteral("/etc/hostname")));
-        QNetworkReply *reply = networkAccessManager->get(request);
-        QObject::connect(reply, &QNetworkReply::finished, &application,
-                         [&application, reply]() {
-            qInfo() << "nam-smoke:" << reply->error() << reply->url();
-            application.exit(reply->error() == QNetworkReply::NoError ? 0 : 1);
-        });
-    }
+    if (args.contains(QLatin1String("--nam-smoke")))
+        namSmokeSetup(application, networkAccessManager);
 
     // Headless verification for MIG06: a successful main-frame load
     // must land in the app-side HistoryManager — WebEngine doesn't push
     // visited urls into the app like QWebHistoryInterface did.  Exits 0
     // when the loaded url is found in history.
-    if (args.contains(QLatin1String("--history-smoke"))) {
-        QObject::connect(view, &QWebEngineView::loadFinished, &application,
-                         [view, &application](bool ok) {
-            if (!ok)
-                return;
-            const QString urlString = view->url().toString();
-            const bool found =
-                HistoryManager::instance()->historyContains(urlString);
-            qInfo() << "history-smoke:" << (found ? "PASS" : "FAIL") << urlString
-                    << "entries:" << HistoryManager::instance()->history().count();
-            application.exit(found ? 0 : 1);
-        });
-        QTimer::singleShot(15000, &application,
-                           [&application]() { application.exit(1); });
-    }
+    if (args.contains(QLatin1String("--history-smoke")))
+        historySmokeSetup(application, view);
 
     // Headless verification for MIG05: issue a real WebEngine download
     // of the given URL.  The DownloadManager picks a file name inside a
