@@ -1986,7 +1986,7 @@ void BrowserMainWindow::aboutToShowTextEncodingMenu()
     codecs.sort();
 
     QString defaultTextEncoding = BrowserApplication::webEngineProfile()->settings()->defaultTextEncoding();
-    currentCodec = codecs.indexOf(defaultTextEncoding);
+    currentCodec = int(codecs.indexOf(defaultTextEncoding));
 
     QAction *defaultEncoding = m_viewTextEncodingMenu->addAction(tr("Default"));
     defaultEncoding->setData(QString());
@@ -2950,13 +2950,13 @@ void BrowserMainWindow::applyNavBarOrder(const QStringList &order)
             continue;
         const QString id =
             action->property(kNavBarItemIdProperty).toString();
-        const int defIndex = m_navBarDefaultOrder.indexOf(id);
-        int insertAt = arranged.size();
+        const int defIndex = int(m_navBarDefaultOrder.indexOf(id));
+        int insertAt = int(arranged.size());
         for (int i = defIndex + 1;
              defIndex >= 0 && i < m_navBarDefaultOrder.size(); ++i) {
             QAction *successor =
                 byId.value(m_navBarDefaultOrder.at(i));
-            const int pos = successor ? arranged.indexOf(successor)
+            const int pos = successor ? int(arranged.indexOf(successor))
                                       : -1;
             if (pos >= 0) {
                 insertAt = pos;
@@ -3123,7 +3123,7 @@ void BrowserMainWindow::updateNavBarDropIndicator(
         at = horizontal ? rect.left() : rect.top();
     } else {
         const QList<QAction *> actions = m_navigationBar->actions();
-        for (int i = actions.size() - 1; i >= 0; --i) {
+        for (int i = int(actions.size()) - 1; i >= 0; --i) {
             QAction *action = actions.at(i);
             if (action == m_navBarDragAction || !action->isVisible())
                 continue;
@@ -3197,8 +3197,8 @@ bool BrowserMainWindow::navBarEditEvent(QObject *object, QEvent *event)
         return false;
     case QEvent::MouseButtonPress: {
         QMouseEvent *mouseEvent = static_cast<QMouseEvent *>(event);
-        if (mouseEvent->button() != Qt::LeftButton
-            || !(widget = qobject_cast<QWidget *>(object)))
+        widget = qobject_cast<QWidget *>(object);
+        if (mouseEvent->button() != Qt::LeftButton || !widget)
             return false;
         const QPoint barPos = m_navigationBar->mapFromGlobal(
             mouseEvent->globalPosition().toPoint());
@@ -4111,7 +4111,7 @@ void BrowserMainWindow::aboutToShowBackMenu()
     Engine::Page *page = currentTab()->enginePage();
     int historyCount = page->historyCount();
     const QList<Engine::HistoryEntry> backItems = page->backItems(historyCount);
-    for (int i = backItems.count() - 1; i >= 0; --i) {
+    for (int i = int(backItems.count()) - 1; i >= 0; --i) {
         const Engine::HistoryEntry item = backItems.at(i);
         QAction *action = new QAction(this);
         action->setData(-1 * (historyCount - i - 1));

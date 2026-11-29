@@ -414,15 +414,16 @@ public:
             }
             int alignment = int(box->textAlignment);
             if (!styleHint(SH_UnderlineShortcut, &copy, widget))
-                alignment |= Qt::TextHideMnemonic;
-            if (!(alignment & Qt::AlignVertical_Mask))
-                alignment |= Qt::AlignVCenter;
+                alignment |= int(Qt::TextHideMnemonic);
+            if (!(alignment & int(Qt::AlignVertical_Mask)))
+                alignment |= int(Qt::AlignVCenter);
             QPalette textPalette(box->palette);
             if (box->textColor.isValid())
                 textPalette.setColor(QPalette::WindowText,
                                      box->textColor);
             drawItemText(painter, textRect,
-                         Qt::TextShowMnemonic | alignment, textPalette,
+                         int(Qt::TextShowMnemonic) | alignment,
+                         textPalette,
                          box->state & State_Enabled, box->text,
                          QPalette::WindowText);
             painter->restore();
@@ -533,10 +534,10 @@ QColor ArktosStyle::blend(const QColor &base, const QColor &over,
 {
     const qreal keep = 1.0 - amount;
     return QColor::fromRgbF(
-        base.redF() * keep + over.redF() * amount,
-        base.greenF() * keep + over.greenF() * amount,
-        base.blueF() * keep + over.blueF() * amount,
-        base.alphaF() * keep + over.alphaF() * amount);
+        float(base.redF() * keep + over.redF() * amount),
+        float(base.greenF() * keep + over.greenF() * amount),
+        float(base.blueF() * keep + over.blueF() * amount),
+        float(base.alphaF() * keep + over.alphaF() * amount));
 }
 
 QColor ArktosStyle::separatorColor(const QPalette &palette)

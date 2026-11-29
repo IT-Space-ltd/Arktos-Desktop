@@ -1608,7 +1608,7 @@ int main(int argc, char **argv)
     // Headless verification for MIG05: issue a real WebEngine download
     // of the given URL.  The DownloadManager picks a file name inside a
     // scratch download dir; exit 0 once the file lands on disk.
-    const int downloadSmokeIndex = args.indexOf(QLatin1String("--download-smoke"));
+    const int downloadSmokeIndex = int(args.indexOf(QLatin1String("--download-smoke")));
     if (downloadSmokeIndex != -1 && args.count() > downloadSmokeIndex + 1) {
         const QUrl downloadUrl(args.at(downloadSmokeIndex + 1));
         const QString smokeDir =
@@ -1677,7 +1677,7 @@ int main(int argc, char **argv)
         // 16MB in 64KB pieces at ~2MB/s per connection: a lone stream
         // estimates ~8s remaining — well past the forking gate — and
         // the ~5.3MB slices still land quickly once split.
-        const qint64 blobSize = 16 * 1024 * 1024;
+        const qint64 blobSize = qint64(16) * 1024 * 1024;
         struct ServerStats {
             int connections = 0;
             int rangeRequests = 0;
@@ -1709,9 +1709,9 @@ int main(int argc, char **argv)
                     client->disconnectFromHost();
                     return;
                 }
-                if (client->bytesToWrite() > 256 * 1024)
+                if (client->bytesToWrite() > qint64(256) * 1024)
                     return;
-                const int piece = int(qMin<qint64>(64 * 1024, *remaining));
+                const int piece = int(qMin<qint64>(qint64(64) * 1024, *remaining));
                 client->write(QByteArray(piece, '\0'));
                 *remaining -= piece;
             });
@@ -1723,7 +1723,7 @@ int main(int argc, char **argv)
                     return;
                 }
                 header->append(client->readAll());
-                const int headEnd = header->indexOf("\r\n\r\n");
+                const int headEnd = int(header->indexOf("\r\n\r\n"));
                 if (headEnd < 0)
                     return;
                 qint64 from = 0, to = blobSize - 1;
@@ -1737,7 +1737,7 @@ int main(int argc, char **argv)
                     QByteArray spec = line.mid(6).trimmed();
                     if (spec.startsWith("bytes="))
                         spec = spec.mid(6);
-                    const int dash = spec.indexOf('-');
+                    const int dash = int(spec.indexOf('-'));
                     if (dash < 0)
                         continue;
                     hasRange = true;
@@ -2030,7 +2030,7 @@ int main(int argc, char **argv)
             QObject::connect(client, &QTcpSocket::readyRead, client,
                              [client, observed, port]() {
                 const QByteArray request = client->readAll();
-                const int splitAt = request.indexOf("\r\n\r\n");
+                const int splitAt = int(request.indexOf("\r\n\r\n"));
                 const QByteArray head = splitAt == -1 ? request
                     : request.left(splitAt);
                 const QList<QByteArray> lines = head.split('\n');
@@ -2193,7 +2193,7 @@ int main(int argc, char **argv)
             QObject::connect(client, &QTcpSocket::readyRead, client,
                              [client, observed]() {
                 const QByteArray request = client->readAll();
-                const int splitAt = request.indexOf("\r\n\r\n");
+                const int splitAt = int(request.indexOf("\r\n\r\n"));
                 const QByteArray head = splitAt == -1 ? request
                     : request.left(splitAt);
                 const QList<QByteArray> lines = head.split('\n');
@@ -2336,14 +2336,14 @@ int main(int argc, char **argv)
             QObject::connect(client, &QTcpSocket::readyRead, client,
                              [client, observed, h1, h2]() {
                 const QByteArray request = client->readAll();
-                const int splitAt = request.indexOf("\r\n\r\n");
+                const int splitAt = int(request.indexOf("\r\n\r\n"));
                 const QByteArray head = splitAt == -1 ? request
                     : request.left(splitAt);
                 QString path;
                 QByteArray wireReferer;
                 for (const QByteArray &line : head.split('\n')) {
                     if (line.startsWith("GET ") || line.startsWith("POST ")) {
-                        const int sp = line.indexOf(' ');
+                        const int sp = int(line.indexOf(' '));
                         path = QString::fromLatin1(
                             line.mid(sp + 1,
                                      line.indexOf(" HTTP/") - sp - 1).trimmed());
@@ -2647,8 +2647,8 @@ int main(int argc, char **argv)
             QObject::connect(client, &QTcpSocket::readyRead, client,
                              [client, hits, port]() {
                 const QByteArray request = client->readAll();
-                const int sp = request.indexOf(' ');
-                const int httpAt = request.indexOf(" HTTP/");
+                const int sp = int(request.indexOf(' '));
+                const int httpAt = int(request.indexOf(" HTTP/"));
                 QString path;
                 if (sp > 0 && httpAt > sp) {
                     path = QString::fromLatin1(
@@ -3051,8 +3051,8 @@ int main(int argc, char **argv)
             QObject::connect(client, &QTcpSocket::readyRead, client,
                              [client, hits]() {
                 const QByteArray request = client->readAll();
-                const int sp = request.indexOf(' ');
-                const int httpAt = request.indexOf(" HTTP/");
+                const int sp = int(request.indexOf(' '));
+                const int httpAt = int(request.indexOf(" HTTP/"));
                 if (sp > 0 && httpAt > sp) {
                     const QString path = QString::fromLatin1(
                         request.mid(sp + 1, httpAt - sp - 1));
@@ -3301,6 +3301,8 @@ int main(int argc, char **argv)
                 finish(1);
             };
             switch (*stage) {
+                default:
+                    break;
             case 0:
                 // http://up.test was issued at block entry — the
                 // interceptor upgrades it to https:, the fixture drops
@@ -3533,6 +3535,8 @@ int main(int argc, char **argv)
             }
             QWebEngineSettings *engineSettings = profile->settings();
             switch (*phase) {
+                default:
+                    break;
             case 0:  // Standard baseline — script fetched and ran.
                 if (!*loaded || view->title() != QLatin1String("ext-ran"))
                     return;
@@ -3681,6 +3685,8 @@ int main(int argc, char **argv)
                 return;
             const QString host = info.url().host();
             switch (*stage) {
+                default:
+                    break;
             case 0:
                 if (host != QLatin1String("qt.io"))
                     return;   // stale event (about:blank, error page)
@@ -4171,8 +4177,7 @@ int main(int argc, char **argv)
             BookmarksManager *manager = BookmarksManager::instance();
             BookmarksModel *model = manager->bookmarksModel();
             BookmarkNode *menu = manager->menu();
-            const int before = menu->children().count();
-
+            const int before = int(menu->children().count());
             BookmarkNode *node = new BookmarkNode(BookmarkNode::Bookmark);
             node->title = QStringLiteral("smoke");
             node->url = QStringLiteral("http://example.com/");
@@ -4497,7 +4502,7 @@ int main(int argc, char **argv)
     // including a URL derived from a rule taken out of the downloaded
     // list itself — alongside a second (custom) subscription.  Exits 0
     // on PASS.
-    const int listSmokeIndex = args.indexOf(QLatin1String("--adblock-list-smoke"));
+    const int listSmokeIndex = int(args.indexOf(QLatin1String("--adblock-list-smoke")));
     if (listSmokeIndex != -1) {
         QUrl listUrl(QStringLiteral("https://easylist.to/easylist/easylist.txt"));
         if (args.count() > listSmokeIndex + 1
@@ -4564,7 +4569,7 @@ int main(int argc, char **argv)
                 // Turn "||host^..." / substring patterns into a probe
                 // URL the rule must match.
                 QString pattern = rule.filter();
-                const int dollar = pattern.indexOf(QLatin1Char('$'));
+                const int dollar = int(pattern.indexOf(QLatin1Char('$')));
                 if (dollar != -1)
                     pattern = pattern.left(dollar);
                 pattern.remove(QLatin1Char('|')).remove(QLatin1Char('^'))
@@ -6241,7 +6246,7 @@ int main(int argc, char **argv)
             QByteArray pcm;
             const int rate = 8000;
             const int samples = rate * 4;
-            pcm.resize(samples * 2);
+            pcm.resize(qsizetype(samples) * 2);
             qint16 *data = reinterpret_cast<qint16*>(pcm.data());
             for (int i = 0; i < samples; ++i)
                 data[i] = qint16(12000.0
@@ -7625,7 +7630,7 @@ int main(int argc, char **argv)
                 const int renderersAfter = rendererProcessCount();
                 bool memoryOk = true;
                 if (*rssBefore > 0 && after > 0) {
-                    memoryOk = after < *rssBefore - 10 * 1024
+                    memoryOk = after < *rssBefore - qint64(10) * 1024
                         || (renderersBefore > 0
                             && renderersAfter < renderersBefore);
                     qInfo() << "sleep-smoke: RSS"
@@ -7762,7 +7767,7 @@ int main(int argc, char **argv)
     };
     const auto die = [](const QString &why) {
         qInfo() << "extension-smoke: FAIL" << why;
-        fflush(nullptr);
+        (void)fflush(nullptr);
         // quick_exit, not application.exit: orderly teardown crashes
         // with live views/pages (the host-smoke popup and autofill
         // legs keep views around) — the verdict is already printed.
@@ -8311,24 +8316,17 @@ int main(int argc, char **argv)
         // for why this mirror of offDone exists (dead-stack-lambda
         // rule: runJavaScript result callbacks outlive the tick).
         const auto clipDone = [&]() {
-            if (realExt) {
-                // BW08: the real extension still owes the
-                // native-messaging verdict leg — it runs with the
-                // extension still enabled and performs the disable
-                // itself.
-                *phase = 18;
-                *natStep = 0;
-                *probeTicks = 0;
-            } else {
-                // Fixture: the BW08 native legs follow — they run
-                // BEFORE the BW05 port legs so the pre-existing
-                // cs echo-port failure (a real defect native
-                // injection used to mask, recorded under BW06)
-                // cannot starve them.
-                *phase = 18;
-                *natStep = 0;
-                *probeTicks = 0;
-            }
+            // Both legs converge on phase 18 identically.  BW08:
+            // the real extension still owes the native-messaging
+            // verdict leg — it runs with the extension still enabled
+            // and performs the disable itself.  Fixture: the BW08
+            // native legs run BEFORE the BW05 port legs so the
+            // pre-existing cs echo-port failure (a real defect
+            // native injection used to mask, recorded under BW06)
+            // cannot starve them.
+            *phase = 18;
+            *natStep = 0;
+            *probeTicks = 0;
             hostPoll->start();
         };
         hostPoll->setInterval(250);
@@ -12004,7 +12002,7 @@ int main(int argc, char **argv)
         const auto sdie = [&tag](const QString &why) {
             qInfo().noquote() << "extension-storage-" << tag
                               << "-smoke: FAIL" << why;
-            fflush(nullptr);
+            (void)fflush(nullptr);
             std::quick_exit(1);
         };
         const auto finish = [&storFailures, &tag]() {
@@ -12012,7 +12010,7 @@ int main(int argc, char **argv)
                               << "-smoke:"
                               << (storFailures == 0 ? "PASS" : "FAIL")
                               << "failures:" << storFailures;
-            fflush(nullptr);
+            (void)fflush(nullptr);
             std::quick_exit(storFailures == 0 ? 0 : 1);
         };
 
@@ -12982,7 +12980,7 @@ int main(int argc, char **argv)
         };
         const auto die = [](const QString &why) {
             qInfo() << "extension-otr-smoke: FAIL" << why;
-            fflush(nullptr);
+            (void)fflush(nullptr);
             // quick_exit: tearing down a second live profile hits the
             // known Chromium shutdown crash (MIG12 notes) — the
             // verdict is already printed, don't let it mask the rc.
@@ -13095,7 +13093,7 @@ int main(int argc, char **argv)
                         << (otrExtFailures == 0 ? "PASS" : "FAIL")
                         << "failures:" << otrExtFailures;
                 QDir(otrExtDir).removeRecursively();
-                fflush(nullptr);
+                (void)fflush(nullptr);
                 std::quick_exit(otrExtFailures == 0 ? 0 : 1);
             });
             otrExtensions->installExtension(otrExtDir);
@@ -13145,7 +13143,7 @@ int main(int argc, char **argv)
         };
         const auto die = [](const QString &why) {
             qInfo() << "bitwarden-smoke: FAIL" << why;
-            fflush(nullptr);
+            (void)fflush(nullptr);
             std::quick_exit(1);
         };
 
@@ -13231,8 +13229,8 @@ int main(int argc, char **argv)
             // Enabled exactly when the profile was extension-fresh:
             // our install is then the only entry under installPath.
             const QString installDir = bwManager->installPath();
-            const int siblings = QDir(installDir).entryList(
-                QDir::AllEntries | QDir::NoDotAndDotDot).size();
+            const int siblings = int(QDir(installDir).entryList(
+                QDir::AllEntries | QDir::NoDotAndDotDot).size());
             check(row.enabled == (siblings <= 1),
                   QStringLiteral("enabled iff extension-fresh "
                                  "profile (installPath entries=%1)")
@@ -13407,7 +13405,7 @@ int main(int argc, char **argv)
                                     << (bwFailures == 0
                                         ? "PASS" : "FAIL")
                                     << "failures:" << bwFailures;
-                            fflush(nullptr);
+                            (void)fflush(nullptr);
                             std::quick_exit(
                                 bwFailures == 0 ? 0 : 1);
                         });
@@ -13450,7 +13448,7 @@ int main(int argc, char **argv)
         };
         const auto die = [](const QString &why) {
             qInfo() << "extension-health-smoke: FAIL" << why;
-            fflush(nullptr);
+            (void)fflush(nullptr);
             std::quick_exit(1);
         };
 
@@ -13676,7 +13674,7 @@ int main(int argc, char **argv)
                 qInfo() << "extension-health-smoke:"
                         << (healthFailures == 0 ? "PASS" : "FAIL")
                         << "failures:" << healthFailures;
-                fflush(nullptr);
+                (void)fflush(nullptr);
                 std::quick_exit(healthFailures == 0 ? 0 : 1);
             }
             if (*driverTicks > 400)
@@ -13719,7 +13717,7 @@ int main(int argc, char **argv)
         };
         const auto die = [](const QString &why) {
             qInfo() << "mv3-health-smoke: FAIL" << why;
-            fflush(nullptr);
+            (void)fflush(nullptr);
             std::quick_exit(1);
         };
 
@@ -14065,7 +14063,7 @@ int main(int argc, char **argv)
             qInfo() << "mv3-health-smoke:"
                     << (mv3Failures == 0 ? "PASS" : "FAIL")
                     << "harness failures:" << mv3Failures;
-            fflush(nullptr);
+            (void)fflush(nullptr);
             std::quick_exit(mv3Failures == 0 ? 0 : 1);
         };
 
@@ -14643,7 +14641,7 @@ int main(int argc, char **argv)
                              socket, [socket, updateXml, oldXml,
                                       zipPackage]() {
                 const QByteArray request = socket->readAll();
-                const int sp = request.indexOf(' ');
+                const int sp = int(request.indexOf(' '));
                 const QByteArray path = sp >= 0
                     ? request.mid(sp + 1, request.indexOf(' ', sp + 1) - sp - 1)
                     : QByteArray();
@@ -15242,7 +15240,7 @@ int main(int argc, char **argv)
                     rc_buffer_free(out);
                     const QJsonArray windows = doc.object()
                         .value(QLatin1String("windows")).toArray();
-                    windowCount = windows.count();
+                    windowCount = int(windows.count());
                     if (!windows.isEmpty()) {
                         const QJsonObject first =
                             windows.first().toObject();
@@ -15328,11 +15326,11 @@ int main(int argc, char **argv)
             });
             QTimer::singleShot(30000, &application, []() {
                 qInfo() << "session-smoke: FAIL (save phase timeout)";
-                fflush(nullptr);
+                (void)fflush(nullptr);
                 std::quick_exit(1);
             });
             const int rc = application.exec();
-            fflush(nullptr);
+            (void)fflush(nullptr);
             std::quick_exit(sessionFailures ? 1 : rc);
         }
 
@@ -15367,7 +15365,7 @@ int main(int argc, char **argv)
                     sessionCheck(true, "restored tabs loaded");
                     qInfo() << "session-smoke: restore"
                             << (sessionFailures ? "FAIL" : "PASS");
-                    fflush(nullptr);
+                    (void)fflush(nullptr);
                     std::quick_exit(sessionFailures ? 1 : 0);
                 }
                 if (++*ticks > 100) {
@@ -15377,7 +15375,7 @@ int main(int argc, char **argv)
                             << "index:" << tabWidget->currentIndex()
                             << "urlsMatch:" << (got == fixtureUrls)
                             << "titlesOk:" << titlesOk;
-                    fflush(nullptr);
+                    (void)fflush(nullptr);
                     std::quick_exit(1);
                 }
             });
@@ -15525,7 +15523,7 @@ int main(int argc, char **argv)
                 rc_buffer_free(out);
                 const QJsonArray windows = doc.object()
                     .value(QLatin1String("windows")).toArray();
-                windowCount = windows.count();
+                windowCount = int(windows.count());
                 if (!windows.isEmpty()) {
                     const QJsonObject first = windows.first().toObject();
                     restoredCurrent = first
@@ -15790,7 +15788,7 @@ int main(int argc, char **argv)
 
         qInfo() << "session-floor-smoke:"
                 << (floorFailures ? "FAIL" : "PASS");
-        fflush(nullptr);
+        (void)fflush(nullptr);
         return floorFailures ? 1 : 0;
     }
 
@@ -15803,14 +15801,14 @@ int main(int argc, char **argv)
         const QByteArray kind = qgetenv("ARKTOS_CRASH_SMOKE");
         qInfo() << "crash-smoke: log" << CrashReporter::logPath()
                 << "kind" << (kind.isEmpty() ? QByteArray("segv") : kind);
-        fflush(nullptr);
+        (void)fflush(nullptr);
         if (kind == "abrt")
             std::abort();
         if (kind == "terminate")
             throw std::runtime_error(
                 "crash-smoke uncaught exception");
 #if defined(Q_OS_UNIX)
-        ::raise(SIGSEGV);
+        (void)::raise(SIGSEGV);
 #endif
         return 139;
     }
@@ -17148,9 +17146,9 @@ int main(int argc, char **argv)
             backtrace_symbols_fd(frames, count, STDERR_FILENO);
             _Exit(128 + signal);
         };
-        std::signal(SIGSEGV, crashDump);
-        std::signal(SIGABRT, crashDump);
-        std::signal(SIGBUS, crashDump);
+        (void)std::signal(SIGSEGV, crashDump);
+        (void)std::signal(SIGABRT, crashDump);
+        (void)std::signal(SIGBUS, crashDump);
 #endif
 
         TorManager *torManager = application.torManager();
@@ -18002,7 +18000,7 @@ int main(int argc, char **argv)
                 // Phase 2: one seed per session — a reload must
                 // reproduce the same spoofed readouts (uniform
                 // identity, not a new fingerprint per page).
-                loadAndProbe([&application, check, baseline, armed,
+                loadAndProbe([check, baseline, armed,
                               protector, finish, loadAndProbe](
                                  const QJsonObject &probe) mutable {
                     check(probe.value(QLatin1String("canvas"))
@@ -18218,7 +18216,7 @@ int main(int argc, char **argv)
         }
         int suspects = 0;
         for (const QString &endpoint : observedHosts) {
-            const int colon = endpoint.lastIndexOf(QLatin1Char(':'));
+            const int colon = int(endpoint.lastIndexOf(QLatin1Char(':')));
             const QString host = endpoint.left(colon);
             QString verdict;
             if (isContent(host))
@@ -18233,7 +18231,7 @@ int main(int argc, char **argv)
                     << "->" << verdict;
         }
         for (const QString &endpoint : *socketHits) {
-            const int colon = endpoint.lastIndexOf(QLatin1Char(':'));
+            const int colon = int(endpoint.lastIndexOf(QLatin1Char(':')));
             const QString port = endpoint.mid(colon + 1);
             QString verdict;
             // The forwarding proxy dials upstreams in-process, so its
@@ -18393,11 +18391,11 @@ int main(int argc, char **argv)
             QByteArray out("%PDF-1.4\n");
             QList<int> offsets;
             for (int i = 0; i < objs.count(); ++i) {
-                offsets << out.size();
+                offsets << int(out.size());
                 out += QByteArray::number(i + 1) + " 0 obj\n"
                     + objs.at(i) + "\nendobj\n";
             }
-            const int xref = out.size();
+            const int xref = int(out.size());
             out += "xref\n0 " + QByteArray::number(objs.count() + 1)
                 + "\n0000000000 65535 f \n";
             for (const int off : offsets)
@@ -18509,7 +18507,7 @@ int main(int argc, char **argv)
                 // writes hit this where Chromium's single write
                 // did not), and answering off a truncated line
                 // serves the wrong body to the segmented download.
-                const int headEnd = buffer->indexOf("\r\n\r\n");
+                const int headEnd = int(buffer->indexOf("\r\n\r\n"));
                 if (headEnd < 0)
                     return;
                 // The request target is the request line's second
@@ -18569,6 +18567,8 @@ int main(int argc, char **argv)
                 return;
             }
             switch (*phase) {
+                default:
+                    break;
             case 0: {
                 // Sanitized viewing: the nav is refused, the profile
                 // fetches the body, and the tab ends on a managed
@@ -18778,11 +18778,11 @@ int main(int argc, char **argv)
             QByteArray out("%PDF-1.4\n");
             QList<int> offsets;
             for (int i = 0; i < objs.count(); ++i) {
-                offsets << out.size();
+                offsets << int(out.size());
                 out += QByteArray::number(i + 1) + " 0 obj\n"
                     + objs.at(i) + "\nendobj\n";
             }
-            const int xref = out.size();
+            const int xref = int(out.size());
             out += "xref\n0 " + QByteArray::number(objs.count() + 1)
                 + "\n0000000000 65535 f \n";
             for (const int off : offsets)
@@ -19176,7 +19176,7 @@ int main(int argc, char **argv)
             // (no Vulkan/GLX), so ~QQuickWidget for the engine's
             // RWHV delegate derefs a dead render control whenever it
             // runs, however early it's scheduled.
-            fflush(nullptr);
+            (void)fflush(nullptr);
             ::_exit(pass && ok ? 0 : 1);
         };
         QObject::connect(poll, &QTimer::timeout, &application,
@@ -19792,7 +19792,7 @@ int main(int argc, char **argv)
                   QStringLiteral("forwarded url lands in an OTR tab"));
             // A NewWindow target spawns an OTR window too — the
             // opener's private context is never dropped.
-            const int windowsBefore = application.mainWindows().count();
+            const int windowsBefore = int(application.mainWindows().count());
             ProfileSettings().setValue(
                 QLatin1String("tabs/openLinksFromAppsIn"),
                 int(TabWidget::NewWindow));

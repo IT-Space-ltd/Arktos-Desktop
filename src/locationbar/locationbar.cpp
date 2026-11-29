@@ -164,11 +164,11 @@ bool LocationBar::registrableDomainRange(const QString &displayText,
     length = 0;
 
     // <scheme>://<authority><path…> — no authority, nothing to mark.
-    const int schemeEnd = displayText.indexOf(QLatin1String("://"));
+    const int schemeEnd = int(displayText.indexOf(QLatin1String("://")));
     if (schemeEnd < 0)
         return false;
     const int authorityStart = schemeEnd + 3;
-    int authorityEnd = displayText.size();
+    int authorityEnd = int(displayText.size());
     for (int i = authorityStart; i < displayText.size(); ++i) {
         const QChar c = displayText.at(i);
         if (c == QLatin1Char('/') || c == QLatin1Char('?')
@@ -180,8 +180,8 @@ bool LocationBar::registrableDomainRange(const QString &displayText,
 
     // userinfo@ — the host starts after the last '@' in the authority.
     int hostStart = authorityStart;
-    const int at = displayText.lastIndexOf(QLatin1Char('@'),
-                                           authorityEnd - 1);
+    const int at = int(displayText.lastIndexOf(QLatin1Char('@'),
+                                           authorityEnd - 1));
     if (at >= authorityStart)
         hostStart = at + 1;
     if (hostStart >= authorityEnd)
@@ -190,7 +190,7 @@ bool LocationBar::registrableDomainRange(const QString &displayText,
     if (displayText.at(hostStart) == QLatin1Char('[')) {
         // IPv6/IPvFuture literal: emphasize the bracketed host whole.
         const int hostEnd =
-            displayText.indexOf(QLatin1Char(']'), hostStart + 1);
+            int(displayText.indexOf(QLatin1Char(']'), hostStart + 1));
         if (hostEnd < 0 || hostEnd >= authorityEnd)
             return false;
         start = hostStart;
@@ -200,7 +200,7 @@ bool LocationBar::registrableDomainRange(const QString &displayText,
 
     // :port ends the host.
     int hostEnd = authorityEnd;
-    const int colon = displayText.indexOf(QLatin1Char(':'), hostStart);
+    const int colon = int(displayText.indexOf(QLatin1Char(':'), hostStart));
     if (colon >= 0 && colon < authorityEnd)
         hostEnd = colon;
 
@@ -224,7 +224,7 @@ bool LocationBar::registrableDomainRange(const QString &displayText,
 
     const QStringView view(displayText);
     const int lastDot =
-        displayText.lastIndexOf(QLatin1Char('.'), end - 1);
+        int(displayText.lastIndexOf(QLatin1Char('.'), end - 1));
     const QStringView tld = lastDot < hostStart
         ? view.mid(hostStart, end - hostStart)
         : view.mid(lastDot + 1, end - lastDot - 1);
@@ -236,8 +236,8 @@ bool LocationBar::registrableDomainRange(const QString &displayText,
     int found = 0;
     int domainStart = hostStart;
     while (pos > hostStart && found < needed) {
-        const int dot = displayText.lastIndexOf(QLatin1Char('.'),
-                                                pos - 1);
+        const int dot = int(displayText.lastIndexOf(QLatin1Char('.'),
+                                                pos - 1));
         if (dot < hostStart)
             break;
         domainStart = dot + 1;
@@ -400,7 +400,7 @@ void LocationBar::updateClearButtonVisibility()
 void LocationBar::focusInEvent(QFocusEvent *event)
 {
     updateClearButtonVisibility();
-    QLineEdit::focusInEvent(event);
+    LineEdit::focusInEvent(event);
 }
 
 void LocationBar::focusOutEvent(QFocusEvent *event)

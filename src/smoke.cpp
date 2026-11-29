@@ -510,7 +510,7 @@ static void telemetryConnection(int fd)
         }
         head.append(buffer, int(n));
     }
-    const int headEnd = head.indexOf("\r\n\r\n");
+    const int headEnd = int(head.indexOf("\r\n\r\n"));
     const QByteArray requestHead =
         head.left(headEnd == -1 ? head.size() : headEnd + 4);
     const QByteArray extra = head.mid(requestHead.size());
@@ -526,7 +526,7 @@ static void telemetryConnection(int fd)
     quint16 port = 80;
     if (isConnect) {
         const QByteArray target = firstLine.at(1);
-        const int colon = target.lastIndexOf(':');
+        const int colon = int(target.lastIndexOf(':'));
         if (colon != -1) {
             host = QString::fromUtf8(target.left(colon));
             port = target.mid(colon + 1).toUShort();
@@ -553,7 +553,7 @@ static void telemetryConnection(int fd)
         }
         if (authority.endsWith(":443"))
             port = 443;
-        const int colon = authority.lastIndexOf(':');
+        const int colon = int(authority.lastIndexOf(':'));
         if (colon != -1) {
             host = QString::fromUtf8(authority.left(colon));
             port = authority.mid(colon + 1).toUShort();
@@ -848,7 +848,7 @@ QSet<QString> processRemoteEndpoints()
             if (!statFile.open(QIODevice::ReadOnly))
                 continue;
             const QByteArray stat = statFile.readAll();
-            const int paren = stat.lastIndexOf(')');
+            const int paren = int(stat.lastIndexOf(')'));
             if (paren == -1)
                 continue;
             const QList<QByteArray> fields =
@@ -894,7 +894,7 @@ QSet<QString> processRemoteEndpoints()
                     QString::fromLatin1(fields.at(9))))
                 continue;
             const QByteArray remote = fields.at(2);
-            const int colon = remote.indexOf(':');
+            const int colon = int(remote.indexOf(':'));
             if (colon == -1)
                 continue;
             bool ok = false;
@@ -1149,6 +1149,10 @@ int browserAuditSmoke(BrowserApplication &application,
     QTimer *poller = new QTimer(&application);
     poller->setInterval(2000);
     QObject::connect(poller, &QTimer::timeout, &application,
+                     // NOTE: the explicit &application looks unused here
+                     // but is load-bearing — the nested lambdas below
+                     // capture it by reference off this frame; without
+                     // it their [=] falls back to copying a QObject.
                      [=, &application]() {
         if (*finished)
             return;
@@ -1398,6 +1402,10 @@ int anonSmoke(BrowserApplication &application, WebView *view)
     auto *poller = new QTimer(&application);
     poller->setInterval(1500);
     QObject::connect(poller, &QTimer::timeout, &application,
+                     // NOTE: the explicit &application looks unused here
+                     // but is load-bearing — the nested lambdas below
+                     // capture it by reference off this frame; without
+                     // it their [=] falls back to copying a QObject.
                      [=, &application]() {
         if (!*loaded || deadline.elapsed() > settleMs)
             return;
@@ -1804,7 +1812,7 @@ int badSslSmoke(BrowserApplication &application, WebView *view)
     auto advance = std::make_shared<std::function<void()>>();
     auto finish = std::make_shared<std::function<void(bool)>>();
 
-    *finish = [r, writeAndExit, advance](bool timedOut) {
+    *finish = [r, advance](bool timedOut) {
         if (r->finishing)
             return;
         r->finishing = true;
@@ -2055,7 +2063,7 @@ int xsLeakSmoke(BrowserApplication &application, WebView *view,
     // a callback that ran after the view died would itself dereference
     // freed memory (TAB03).
     const QPointer<WebView> liveView(view);
-    const auto dumpResults = [liveView, &application, outPath, mode,
+    const auto dumpResults = [liveView, outPath, mode,
                               finish](bool complete) {
         if (!liveView) {
             finish(3, QStringLiteral("FAIL (view gone before dump)"));
@@ -2129,6 +2137,10 @@ int xsLeakSmoke(BrowserApplication &application, WebView *view,
     QTimer *poller = new QTimer(&application);
     poller->setInterval(4000);
     QObject::connect(poller, &QTimer::timeout, &application,
+                     // NOTE: the explicit &application looks unused here
+                     // but is load-bearing — the nested lambdas below
+                     // capture it by reference off this frame; without
+                     // it their [=] falls back to copying a QObject.
                      [=, &application]() {
         if (*finished)
             return;
@@ -2824,6 +2836,8 @@ int bidiElementsSmoke(BrowserApplication &application,
                              .arg(combo->currentData().toString()));
             return;
         }
+        default:
+            break;
         }
     });
     poll->start(200);
@@ -2880,7 +2894,7 @@ int bidiNetworkSmoke(BrowserApplication &application,
             if (*served)
                 return;
             header->append(client->readAll());
-            const int end = header->indexOf("\r\n\r\n");
+            const int end = int(header->indexOf("\r\n\r\n"));
             if (end < 0)
                 return;
             *served = true;
@@ -3077,7 +3091,7 @@ int bidiSourcesSmoke(BrowserApplication &application,
             if (*served)
                 return;
             header->append(client->readAll());
-            const int end = header->indexOf("\r\n\r\n");
+            const int end = int(header->indexOf("\r\n\r\n"));
             if (end < 0)
                 return;
             *served = true;
@@ -3233,6 +3247,8 @@ int bidiSourcesSmoke(BrowserApplication &application,
                        "resources+source+bp+pause+resume"));
             return;
         }
+        default:
+            break;
         }
     });
     poll->start(200);
@@ -3245,7 +3261,7 @@ int bidiSourcesSmoke(BrowserApplication &application,
         if (tree) {
             const std::function<void(QTreeWidgetItem *, int)> dump1 =
                 [&dump, &dump1](QTreeWidgetItem *it, int depth) {
-                dump << QString(depth * 2, QLatin1Char(' '))
+                dump << QString(qsizetype(depth) * 2, QLatin1Char(' '))
                         + it->text(0);
                 for (int i = 0; i < it->childCount(); ++i)
                     dump1(it->child(i), depth + 1);
@@ -3470,6 +3486,8 @@ int bidiPerfMemSmoke(BrowserApplication &application,
             finish(true, QStringLiteral(
                      "metrics+cpu+heap+summary"));
             return;
+        default:
+            break;
         }
     });
     poll->start(200);
@@ -3674,7 +3692,7 @@ static QHash<int, QList<int>> processChildren()
         const QByteArray stat = statFile.readAll();
         // comm may itself contain ')' — the fields begin after the
         // LAST one, so scan from the end.
-        const int rparen = stat.lastIndexOf(')');
+        const int rparen = int(stat.lastIndexOf(')'));
         if (rparen < 0)
             continue;
         const QList<QByteArray> fields =
@@ -4139,7 +4157,7 @@ int engineSmoke()
                 QCoreApplication::processEvents(QEventLoop::AllEvents,
                                                 100);
                 if (trace.events.count() != quietCount) {
-                    quietCount = trace.events.count();
+                    quietCount = int(trace.events.count());
                     quietSince = settle.elapsed();
                 } else if (settle.elapsed()
                            - (quietSince < 0 ? 0 : quietSince) > 1500) {
@@ -4164,9 +4182,9 @@ int engineSmoke()
         report(trace.id, QStringLiteral("load-finished"),
                trace.finished && trace.loadOk);
         const int startedAt =
-            trace.events.indexOf(QStringLiteral("loadStarted"));
+            int(trace.events.indexOf(QStringLiteral("loadStarted")));
         const int finishedAt =
-            trace.events.lastIndexOf(QStringLiteral("loadFinished"));
+            int(trace.events.lastIndexOf(QStringLiteral("loadFinished")));
         report(trace.id, QStringLiteral("signal-order"),
                startedAt >= 0 && finishedAt > startedAt);
         report(trace.id, QStringLiteral("url-echo"),
@@ -5748,7 +5766,7 @@ int vaultSmoke(BrowserApplication &application,
         // The crash: _exit skips ~BrowserApplication AND the
         // qAddPostRoutine auto-lock, leaving plaintext + the armed
         // dirty marker exactly as a kill would.
-        fflush(nullptr);
+        (void)fflush(nullptr);
         ::_exit(rc);
     }
 

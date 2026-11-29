@@ -29,7 +29,7 @@ class SourceHighlighter : public QSyntaxHighlighter
 
 public:
     enum Construct {
-        Entity,
+        Entity = 0,
         Tag,
         Comment,
         Attribute,
