@@ -30,9 +30,9 @@ class SourceHighlighter : public QSyntaxHighlighter
 public:
     enum Construct {
         Entity = 0,
-        Tag,
-        Comment,
-        Attribute,
+        Tag = 1,
+        Comment = 2,
+        Attribute = 3,
         LastConstruct = Attribute
     };
     SourceHighlighter(QTextDocument *document);

@@ -147,10 +147,10 @@ signals:
 public:
     enum OpenUrlIn {
         NewWindow = 0,
-        NewSelectedTab,
-        NewNotSelectedTab,
-        CurrentTab,
-        UserOrCurrent,
+        NewSelectedTab = 1,
+        NewNotSelectedTab = 2,
+        CurrentTab = 3,
+        UserOrCurrent = 4,
         NewTab = NewNotSelectedTab
     };
 
