@@ -1,0 +1,45 @@
+# Arktos house style — approximate encoding of the dominant Qt-style
+# conventions.  IMPORTANT: this is applied format-on-touch only —
+# reformat the lines a commit touches (git clang-format, or IDE
+# format-selection), never whole files: the config intentionally does
+# not perfectly reproduce legacy formatting, and whole-file runs
+# would torch blame history for zero benefit.
+BasedOnStyle: LLVM
+IndentWidth: 4
+ContinuationIndentWidth: 4
+ColumnLimit: 80
+UseTab: Never
+
+# functions brace on the next line, control statements same line
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterFunction: true
+  AfterClass: true
+  AfterNamespace: false
+  AfterControlStatement: Never
+  AfterEnum: false
+  AfterStruct: false
+  BeforeCatch: false
+  BeforeElse: false
+
+PointerAlignment: Right
+ReferenceAlignment: Right
+SpaceAfterCStyleCast: false
+SpaceBeforeParens: ControlStatements
+SpacesInParentheses: false
+SpaceInEmptyParentheses: false
+
+AlignAfterOpenBracket: Align
+AlignOperands: Align
+AlignTrailingComments: false
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: false
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AlwaysBreakTemplateDeclarations: Yes
+BreakBeforeBinaryOperators: NonAssignment
+BreakConstructorInitializers: BeforeComma
+ConstructorInitializerIndentWidth: 4
+IndentCaseLabels: false
+NamespaceIndentation: None
+AccessModifierOffset: -4
