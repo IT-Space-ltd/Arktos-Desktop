@@ -134,18 +134,18 @@ constexpr SettingsNavEntry settingsNavOrder[] = {
     {SettingsDialog::GeneralPage, "go-home", "#D7E5F8"},
     {SettingsDialog::SearchPage, "edit-find", "#D7F8F8"},
     {SettingsDialog::AppearancePage, "zoom-original", "#F8E0D7"},
-    {SettingsDialog::PrivacyPage, "security-high", "#D7F8E7"},
     {SettingsDialog::TabSettingsPage, "tab-new", "#FFE2B6"},
+    {SettingsDialog::PrivacyPage, "security-high", "#D7F8E7"},
     {SettingsDialog::ProxyPage, "go-next", "#B2EBF2"},
     {SettingsDialog::AutoFillPage, "user-bookmarks", "#F8D7DF"},
-    {SettingsDialog::AdvancedPage, "system-run", "#F8F3D7"},
-    {SettingsDialog::ExtensionsPage, "list-add", "#DAD7F8"},
-    {SettingsDialog::ContainersPage, "folder-new", "#EDD7F8"},
     {SettingsDialog::DownloadsPage, "emblem-downloads", "#FFDDB0"},
+    {SettingsDialog::ContainersPage, "folder-new", "#EDD7F8"},
+    {SettingsDialog::ExtensionsPage, "list-add", "#DAD7F8"},
     {SettingsDialog::PerformancePage, "view-refresh", "#F2BCF8"},
     // "network-server" resolved in no bundled set; document-revert's
     // circular arrows are the sync metaphor the shipped art has.
     {SettingsDialog::SyncPage, "document-revert", "#E1F5FE"},
+    {SettingsDialog::AdvancedPage, "system-run", "#F8F3D7"},
 };
 
 } // namespace
@@ -336,6 +336,15 @@ SettingsDialog::SettingsDialog(QWidget *parent)
         });
         connect(SyncScheduler::instance(), &SyncScheduler::roundFinished,
                 this, &SettingsDialog::onSyncRoundFinished);
+        // Profiles and sync are the same identity-management task.
+        // The group is declared with the other widgets in settings.ui
+        // so object names and settings keys stay stable, then moved
+        // here before the search haystacks are built.
+        if (QWidget *generalPage = profilesGroupBox->parentWidget()) {
+            if (QLayout *sourceLayout = generalPage->layout())
+                sourceLayout->removeWidget(profilesGroupBox);
+        }
+        syncLay->addWidget(profilesGroupBox);
         syncLay->addWidget(syncGroup);
         syncLay->addStretch();
         connect(pairButton, &QPushButton::clicked, this, [this]() {
@@ -1406,7 +1415,7 @@ QString SettingsDialog::pageTitle(Page page)
         QT_TR_NOOP("Containers"),
         QT_TR_NOOP("Downloads"),
         QT_TR_NOOP("Performance"),
-        QT_TR_NOOP("Sync"),
+        QT_TR_NOOP("Profiles & Sync"),
     };
     const int index = int(page);
     if (index < 0 || index >= int(sizeof(titles) / sizeof(titles[0])))

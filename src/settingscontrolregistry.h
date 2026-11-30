@@ -227,6 +227,13 @@ inline constexpr Entry entries[] = {
     {SettingsDialog::PerformancePage, "prefetchResources",
      QT_TR_NOOP("Prefetch resources"), QT_TR_NOOP("Performance"),
      QT_TR_NOOP("prefetch network prediction performance privacy"), false},
+
+    {SettingsDialog::SyncPage, "manageProfilesButton",
+     QT_TR_NOOP("Manage profiles"), QT_TR_NOOP("Profiles"),
+     QT_TR_NOOP("profiles identity separate browsing vault password manager"), false},
+    {SettingsDialog::SyncPage, "vaultAutoLockCheck",
+     QT_TR_NOOP("Lock profile vault automatically"), QT_TR_NOOP("Profiles"),
+     QT_TR_NOOP("vault lock encrypted profile password idle close"), false},
 };
 
 inline QString label(const Entry &entry)

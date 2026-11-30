@@ -606,9 +606,9 @@ void tst_SettingsDialog::generalPageModes()
                  dialog.startupGroupBox);
         dialog.pagesFilter->setText(QStringLiteral("lazy"));
         QVERIFY(!dialog.pagesList->item(
-                     int(SettingsDialog::GeneralPage))->isHidden());
+                     dialog.rowForPage(SettingsDialog::GeneralPage))->isHidden());
         QVERIFY(dialog.pagesList->item(
-                     int(SettingsDialog::PerformancePage))->isHidden());
+                     dialog.rowForPage(SettingsDialog::PerformancePage))->isHidden());
         dialog.reject();
     }
 
@@ -1160,49 +1160,64 @@ void tst_SettingsDialog::sidebarNavigation()
         QCOMPARE(dialog.pagesList->count(), 13);
         for (int row = 0; row < dialog.pagesList->count(); ++row) {
             dialog.pagesList->setCurrentRow(row);
-            QCOMPARE(dialog.tabWidget->currentIndex(), row);
+            const int page = dialog.pagesList->item(row)
+                ->data(Qt::UserRole).toInt();
+            QCOMPARE(dialog.tabWidget->currentIndex(), page);
             QCOMPARE(dialog.tabWidget->currentWidget(),
-                     dialog.tabWidget->widget(row));
+                     dialog.tabWidget->widget(page));
         }
         // Stack -> list direction: a programmatic page change moves
-        // the sidebar highlight with it.
-        dialog.tabWidget->setCurrentIndex(0);
-        QCOMPARE(dialog.pagesList->currentRow(), 0);
-        // Row labels are the plain-language navigation names; the
-        // static pageTitle table must cover the code-built Sync row too.
+        // the sidebar highlight with it through the UserRole mapping.
+        dialog.tabWidget->setCurrentIndex(int(SettingsDialog::GeneralPage));
+        QCOMPARE(dialog.pagesList->currentRow(),
+                 dialog.rowForPage(SettingsDialog::GeneralPage));
+        // Row labels are the plain-language navigation names in the
+        // task-oriented visual order.  The stack enum remains in its
+        // persisted order and Advanced is visually last.
         static const char *const labels[] = {
             "General", "Search & Address Bar", "Appearance",
-            "Privacy & Security", "Tabs & Windows", "Network",
-            "Passwords & Autofill", "Advanced", "Extensions & Scripts",
-            "Containers", "Downloads", "Performance", "Sync",
+            "Tabs & Windows", "Privacy & Security", "Network",
+            "Passwords & Autofill", "Downloads", "Containers",
+            "Extensions & Scripts", "Performance", "Profiles & Sync",
+            "Advanced",
         };
         QCOMPARE(SettingsDialog::pageCount(),
                  int(sizeof(labels) / sizeof(labels[0])));
         for (int row = 0; row < dialog.pagesList->count(); ++row) {
-            QCOMPARE(dialog.pagesList->item(row)->text(),
-                     QString::fromLatin1(labels[row]));
-            QCOMPARE(SettingsDialog::pageTitle(SettingsDialog::Page(row)),
+            QListWidgetItem *item = dialog.pagesList->item(row);
+            QCOMPARE(item->text(), QString::fromLatin1(labels[row]));
+            QCOMPARE(SettingsDialog::pageTitle(
+                         SettingsDialog::Page(item->data(Qt::UserRole).toInt())),
                      QString::fromLatin1(labels[row]));
         }
+        QVERIFY(dialog.rowForPage(SettingsDialog::AdvancedPage)
+                > dialog.rowForPage(SettingsDialog::SyncPage));
     }
 
-    // The persisted currentTab round-trips through the sidebar.
+    // The persisted currentTab remains the stable stack index even
+    // though Tab Settings is no longer visual row 4.
     {
         SettingsDialog dialog;
-        dialog.pagesList->setCurrentRow(4);
+        dialog.pagesList->setCurrentRow(
+            dialog.rowForPage(SettingsDialog::TabSettingsPage));
         dialog.accept();
     }
     {
         SettingsDialog dialog;
-        QCOMPARE(dialog.tabWidget->currentIndex(), 4);
-        QCOMPARE(dialog.pagesList->currentRow(), 4);
-        dialog.pagesList->setCurrentRow(0);
+        QCOMPARE(dialog.tabWidget->currentIndex(),
+                 int(SettingsDialog::TabSettingsPage));
+        QCOMPARE(dialog.pagesList->currentRow(),
+                 dialog.rowForPage(SettingsDialog::TabSettingsPage));
+        dialog.pagesList->setCurrentRow(
+            dialog.rowForPage(SettingsDialog::GeneralPage));
         dialog.accept();
     }
     {
         SettingsDialog dialog;
-        QCOMPARE(dialog.tabWidget->currentIndex(), 0);
-        QCOMPARE(dialog.pagesList->currentRow(), 0);
+        QCOMPARE(dialog.tabWidget->currentIndex(),
+                 int(SettingsDialog::GeneralPage));
+        QCOMPARE(dialog.pagesList->currentRow(),
+                 dialog.rowForPage(SettingsDialog::GeneralPage));
     }
 }
 
@@ -1222,6 +1237,8 @@ void tst_SettingsDialog::settingsPageTopology()
              int(SettingsDialog::PrivacyPage));
     QCOMPARE(pageOf(dialog.languageButton),
              int(SettingsDialog::GeneralPage));
+    QCOMPARE(pageOf(dialog.profilesGroupBox),
+             int(SettingsDialog::SyncPage));
     QCOMPARE(pageOf(dialog.credentialGroupBox),
              int(SettingsDialog::AutoFillPage));
     QCOMPARE(pageOf(dialog.networkCacheGroup),
@@ -1631,33 +1648,33 @@ void tst_SettingsDialog::settingsFilter()
     }
     QVERIFY(visible >= 1);
     QVERIFY(visible < total);
-    QVERIFY(!dialog.pagesList->item(int(SettingsDialog::PrivacyPage))
+    QVERIFY(!dialog.pagesList->item(dialog.rowForPage(SettingsDialog::PrivacyPage))
                  ->isHidden());
-    QVERIFY(dialog.pagesList->item(int(SettingsDialog::GeneralPage))
+    QVERIFY(dialog.pagesList->item(dialog.rowForPage(SettingsDialog::GeneralPage))
                 ->isHidden());
     QCOMPARE(dialog.pagesList->currentRow(),
-             int(SettingsDialog::PrivacyPage));
+             dialog.rowForPage(SettingsDialog::PrivacyPage));
     QCOMPARE(dialog.tabWidget->currentIndex(),
              int(SettingsDialog::PrivacyPage));
 
     // Selecting a listed hit opens its page (UserRole mapping —
     // visible row != stacked index once rows are hidden).
-    dialog.pagesList->setCurrentRow(int(SettingsDialog::ContainersPage));
+    dialog.pagesList->setCurrentRow(dialog.rowForPage(SettingsDialog::ContainersPage));
     QCOMPARE(dialog.tabWidget->currentIndex(),
              int(SettingsDialog::ContainersPage));
 
     // Page-title matching: "proxy" lists the Proxy page.
     dialog.pagesFilter->setText(QStringLiteral("proxy"));
-    QVERIFY(!dialog.pagesList->item(int(SettingsDialog::ProxyPage))
+    QVERIFY(!dialog.pagesList->item(dialog.rowForPage(SettingsDialog::ProxyPage))
                  ->isHidden());
-    QVERIFY(dialog.pagesList->item(int(SettingsDialog::ContainersPage))
+    QVERIFY(dialog.pagesList->item(dialog.rowForPage(SettingsDialog::ContainersPage))
                 ->isHidden());
     QCOMPARE(dialog.tabWidget->currentIndex(),
              int(SettingsDialog::ProxyPage));
 
     // "font" lives inside Appearance's controls, not its title.
     dialog.pagesFilter->setText(QStringLiteral("font"));
-    QVERIFY(!dialog.pagesList->item(int(SettingsDialog::AppearancePage))
+    QVERIFY(!dialog.pagesList->item(dialog.rowForPage(SettingsDialog::AppearancePage))
                  ->isHidden());
     QCOMPARE(dialog.tabWidget->currentIndex(),
              int(SettingsDialog::AppearancePage));
@@ -1688,7 +1705,9 @@ void tst_SettingsDialog::iconThemeSelector()
         host = host->parentWidget();
     QVERIFY(host);
     QCOMPARE(dialog.tabWidget->indexOf(host), 2);
-    QCOMPARE(dialog.pagesList->item(2)->text(), QStringLiteral("Appearance"));
+    QCOMPARE(dialog.pagesList->item(
+                 dialog.rowForPage(SettingsDialog::AppearancePage))->text(),
+             QStringLiteral("Appearance"));
     QCOMPARE(dialog.iconThemeLabel->parentWidget(),
              dialog.iconThemeCombo->parentWidget());
     QCOMPARE(dialog.iconThemeLabel->buddy(),
@@ -3980,7 +3999,7 @@ void tst_SettingsDialog::extensionColumnSizing()
     // Laid out: Source stays a compact column next to the stretch
     // cell instead of absorbing the viewport's slack.
     dialog.tabWidget->setCurrentIndex(int(SettingsDialog::ExtensionsPage));
-    dialog.pagesList->setCurrentRow(int(SettingsDialog::ExtensionsPage));
+    dialog.pagesList->setCurrentRow(dialog.rowForPage(SettingsDialog::ExtensionsPage));
     dialog.resize(900, 600);
     dialog.show();
     qApp->processEvents();
@@ -4021,7 +4040,7 @@ void tst_SettingsDialog::performancePage()
     {
         SettingsDialog dialog;
         QCOMPARE(dialog.pagesList->item(
-                     int(SettingsDialog::PerformancePage))->text(),
+                     dialog.rowForPage(SettingsDialog::PerformancePage))->text(),
                  QStringLiteral("Performance"));
         QVERIFY(dialog.hardwareAccel->isChecked());
         QVERIFY(dialog.memorySaverNever->isChecked());
@@ -4106,7 +4125,7 @@ void tst_SettingsDialog::performancePage()
         SettingsDialog dialog;
         dialog.pagesFilter->setText(QStringLiteral("saver"));
         QVERIFY(!dialog.pagesList->item(
-                     int(SettingsDialog::PerformancePage))->isHidden());
+                     dialog.rowForPage(SettingsDialog::PerformancePage))->isHidden());
     }
 
     // Reset restores only this page's keys (the migrated ones
@@ -4337,7 +4356,7 @@ void tst_SettingsDialog::appearanceLeftAnchored()
     dialog.resize(1400, 800);
     dialog.show();
     QVERIFY(QTest::qWaitForWindowExposed(&dialog));
-    dialog.pagesList->setCurrentRow(2);
+    dialog.pagesList->setCurrentRow(dialog.rowForPage(SettingsDialog::AppearancePage));
     dialog.tabWidget->setCurrentIndex(2);
     qApp->processEvents();
 
