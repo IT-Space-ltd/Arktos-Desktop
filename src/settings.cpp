@@ -1278,24 +1278,25 @@ void SettingsDialog::openAtPage(Page page)
 
 int SettingsDialog::pageCount()
 {
-    return int(PerformancePage) + 1;
+    return int(SyncPage) + 1;
 }
 
 QString SettingsDialog::pageTitle(Page page)
 {
     static const char *const titles[] = {
         QT_TR_NOOP("General"),
-        QT_TR_NOOP("Search"),
+        QT_TR_NOOP("Search & Address Bar"),
         QT_TR_NOOP("Appearance"),
-        QT_TR_NOOP("Privacy"),
-        QT_TR_NOOP("Tab Settings"),
-        QT_TR_NOOP("Proxy"),
-        QT_TR_NOOP("AutoFill"),
+        QT_TR_NOOP("Privacy & Security"),
+        QT_TR_NOOP("Tabs & Windows"),
+        QT_TR_NOOP("Network"),
+        QT_TR_NOOP("Passwords & Autofill"),
         QT_TR_NOOP("Advanced"),
-        QT_TR_NOOP("Extensions"),
+        QT_TR_NOOP("Extensions & Scripts"),
         QT_TR_NOOP("Containers"),
         QT_TR_NOOP("Downloads"),
         QT_TR_NOOP("Performance"),
+        QT_TR_NOOP("Sync"),
     };
     const int index = int(page);
     if (index < 0 || index >= int(sizeof(titles) / sizeof(titles[0])))

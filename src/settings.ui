@@ -84,7 +84,7 @@
        </item>
        <item>
         <property name="text">
-         <string>Search</string>
+         <string>Search &amp; Address Bar</string>
         </property>
        </item>
        <item>
@@ -94,22 +94,22 @@
        </item>
        <item>
         <property name="text">
-         <string>Privacy</string>
+         <string>Privacy &amp; Security</string>
         </property>
        </item>
        <item>
         <property name="text">
-         <string>Tab Settings</string>
+         <string>Tabs &amp; Windows</string>
         </property>
        </item>
        <item>
         <property name="text">
-         <string>Proxy</string>
+         <string>Network</string>
         </property>
        </item>
        <item>
         <property name="text">
-         <string>AutoFill</string>
+         <string>Passwords &amp; Autofill</string>
         </property>
        </item>
        <item>
@@ -119,7 +119,7 @@
        </item>
        <item>
         <property name="text">
-         <string>Extensions</string>
+         <string>Extensions &amp; Scripts</string>
         </property>
        </item>
        <item>

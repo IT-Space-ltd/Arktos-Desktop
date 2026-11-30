@@ -1160,20 +1160,22 @@ void tst_SettingsDialog::sidebarNavigation()
         // the sidebar highlight with it.
         dialog.tabWidget->setCurrentIndex(0);
         QCOMPARE(dialog.pagesList->currentRow(), 0);
-        // Row labels carried over from the old tab captions.
-        QCOMPARE(dialog.pagesList->item(0)->text(),
-                 QStringLiteral("General"));
-        QCOMPARE(dialog.pagesList->item(8)->text(),
-                 QStringLiteral("Extensions"));
-        QCOMPARE(dialog.pagesList->item(9)->text(),
-                 QStringLiteral("Containers"));
-        QCOMPARE(dialog.pagesList->item(10)->text(),
-                 QStringLiteral("Downloads"));
-        QCOMPARE(dialog.pagesList->item(11)->text(),
-                 QStringLiteral("Performance"));
-        // SYNC03/SYNC09: the code-built Sync page sits last.
-        QCOMPARE(dialog.pagesList->item(12)->text(),
-                 QStringLiteral("Sync"));
+        // Row labels are the plain-language navigation names; the
+        // static pageTitle table must cover the code-built Sync row too.
+        static const char *const labels[] = {
+            "General", "Search & Address Bar", "Appearance",
+            "Privacy & Security", "Tabs & Windows", "Network",
+            "Passwords & Autofill", "Advanced", "Extensions & Scripts",
+            "Containers", "Downloads", "Performance", "Sync",
+        };
+        QCOMPARE(SettingsDialog::pageCount(),
+                 int(sizeof(labels) / sizeof(labels[0])));
+        for (int row = 0; row < dialog.pagesList->count(); ++row) {
+            QCOMPARE(dialog.pagesList->item(row)->text(),
+                     QString::fromLatin1(labels[row]));
+            QCOMPARE(SettingsDialog::pageTitle(SettingsDialog::Page(row)),
+                     QString::fromLatin1(labels[row]));
+        }
     }
 
     // The persisted currentTab round-trips through the sidebar.
