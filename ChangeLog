@@ -1,10 +1,51 @@
-1.4.4 — Modern chrome recipe
+1.4.4 — Settings reorganization, security tiers, app lock, modern chrome
+- Settings IA overhaul: Preferences is organized around tasks rather
+  than implementation modules — General, Search & Address Bar,
+  Appearance, Tabs & Windows, Privacy & Security, Network, Passwords &
+  Autofill, Downloads, Containers, Extensions & Scripts, Performance,
+  Profiles & Sync and Advanced.  Misplaced controls moved to canonical
+  homes: history expiry joined Privacy data-retention controls, the
+  duplicate dedicated-search-box control was removed from General,
+  saved-password controls joined Autofill, GPU compositing joined
+  Performance, network cache joined Network, and the rendering-engine
+  compatibility controls moved to Advanced.
+- Settings navigation: sidebar rows now use an explicit stable mapping
+  keyed by the persisted internal page enum, so the visible task-first
+  order can change without renumbering currentTab or breaking stored
+  positions.  Sync is included in the page-count/title plumbing that
+  previously omitted it.
+- Settings grouping: dense pages were split into semantic sections;
+  profile/vault management consolidated with Sync as Profiles & Sync;
+  object names, settings keys and persisted page indexes remain
+  unchanged.
+- Progressive disclosure: advanced or compatibility-heavy controls
+  collapse behind disclosure rows while everyday controls stay visible.
+  This covers Privacy site compatibility/network hardening/PDFs/
+  fingerprint resistance, download-engine tuning, the search-engine
+  editor and nickname shortcuts, and the content-blocker backend
+  picker.  Toolbar "Manage search engines" deep-links directly to the
+  editor tree.
+- Settings search: a structured control registry drives control-aware
+  search.  Matches open the correct page, expand collapsed sections,
+  scroll to the exact control and focus it.  The command palette reuses
+  the registry and exposes individual settings controls with their
+  page/group breadcrumb instead of only whole Preferences pages.
+- Security tiers: Standard/Safer/Safest is now a single slider on the
+  Privacy page.  Safer blocks insecure external scripts, makes media
+  click-to-play and raises the fingerprint-resistance floor; Safest
+  additionally disables JavaScript and forces the strictest WebRTC IP
+  protection.  Tier floors do not rewrite manual settings, so returning
+  to Standard restores the user's stored choices.  Engines that cannot
+  implement a protection expose the limitation through EngineCaps and
+  the settings capability hint.
 - App lock: a PIN gate in Settings / Privacy can now lock the browser
   at startup and optionally again after an idle timeout (1-240 min).
   The gate rises before any window or profile content, so a locked
   session is genuinely unreachable.  The salted iterated hash never
   stores the PIN itself, and the gate is built to accept platform
-  biometrics (Touch ID / Windows Hello) as a drop-in later.
+  biometrics (Touch ID / Windows Hello) as a drop-in later.  The
+  controls live in a visible App Lock group rather than being buried
+  with network hardening.
 - Controls modernized across the board, all derived from the live
   palette so light/dark/forced-scheme and the tor violet palette
   re-derive the same recipe in their own colors: the omnibox is a
@@ -36,18 +77,32 @@
   delete-burst baseline never armed in the one field where it
   matters most.  Found by static analysis, fixed by chaining
   through LineEdit.
+- Build system: cmake is now the only build system; qmake was removed
+  entirely.  The cmake install inventory reproduces the old packaging
+  payload, translations are generated in the build tree, unit tests
+  use a separate ARKTOS_UNITTESTS build tree, and the smoke harnesses
+  live in the dedicated arktos-smoketests binary rather than the
+  production browser.
+- Packaging/CI: rust archive handling, Windows cmake paths, MSVC
+  windows.h/include ordering, Windows translation staging, macOS
+  framework/bundle/translation packaging, rpm requirements and flatpak
+  flavor drift checks were repaired for the release pipeline.
+- Supply chain: vendored rusqlite 0.40.2 is minimally patched to use
+  libsqlite3-sys 0.39.1 / bundled SQLite 3.54.1, addressing
+  CVE-2026-119375; unused SQLCipher feature passthroughs are removed
+  and patch provenance is documented.  curve25519-dalek is pinned to
+  5.1.0 and the flatpak cargo source manifests regenerated.  The
+  supply-chain gate passes.
 - Internal: the smoke-test harness block moved out of main.cpp
-  into smoke.cpp/smoke.h (split phase 1 — main.cpp was 25,918
-  lines and every startup tweak paid a ~20-minute monster-TU
-  recompile).  Behavior-preserving by construction; phase 2 will
-  pull main()'s inline smoke-mode blocks out the same way.
-- Internal: full clang-tidy sweep of the chrome recipe, the split
-  and main.cpp — zero memory leaks, zero use-after-free anywhere;
-  the actionable findings (unchecked returns, narrowing/widening
-  conversions, missing switch defaults, enum initializers) are
-  fixed, and the noise classes (Qt parent-child ownership, Qt flag
-  bitwise arithmetic) are documented as accepted.  A compile
-  database now ships for SonarLint-in-IDE interactive analysis.
+  into smoke.cpp/smoke.h (split phase 1), followed by phase-2 smoke
+  extraction batches.  Behavior-preserving by construction; this keeps
+  test code out of production startup and avoids monster-TU recompiles.
+- Internal: release readiness close-out included clang-tidy/static
+  analysis, valgrind smoke runs, whole-tree dead-code triage, install
+  inventory checks, bundle checks, targeted Qt suites and rustcore /
+  patched-rusqlite tests.  Confirmed unused captures/constants were
+  removed; remaining static-analysis noise classes are documented as
+  Qt-idiom false positives.
 
 1.4.3 — Dependency refresh
 - URL bar: clicking back into a populated address field no longer

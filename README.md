@@ -94,7 +94,17 @@ browsing profile:
 - **Per-site JavaScript control** — allow/block rules by host with a
   shield-panel toggle, a blocked-scripts bar with "Allow once"/"Always
   allow", and three Mullvad-style security tiers (Standard / Safer /
-  Safest) for script and media handling on insecure pages.
+  Safest) presented as a single slider. Safer also raises the
+  fingerprint-resistance floor and Safest additionally forces the
+  strictest WebRTC IP-protection mode; returning to Standard restores
+  the user's own manual toggles instead of overwriting them. Engines
+  that cannot implement a protection say so through the capability
+  hint instead of pretending it is active.
+- **App lock** — an optional PIN gate can require authentication before
+  any browser window or profile content appears, either at startup only
+  or again after a configurable idle timeout. Settings store only a
+  salted iterated hash, never the PIN itself, and the gate is designed
+  so platform biometrics can be added as an unlock backend later.
 - **Fingerprint resistance** — normalization (vanilla-Chrome user
   agent + client hints, UTC timezone, generic Accept-Language) plus an
   injected layer that is on by default (Settings > Privacy, "Spoof
@@ -348,13 +358,16 @@ browsing profile:
 
 - **Reader mode** (Ctrl+Alt+R) and **Picture-in-Picture** on videos.
 - **Command palette** — Ctrl+Shift+P fuzzy search over browser
-  commands.
+  commands, open tabs, bookmarks and individual settings controls.
+  Choosing a settings result opens Preferences at the right page,
+  expands collapsed advanced sections, scrolls to the control and
+  focuses it.
 - **Profile button** — a round avatar at the right edge of the
   navigation bar drops the profile menu: avatar and profile name on
   top, "Edit Profile Name..." to rename (the name persists and
   repaints on every open window), a "New Window" submenu that opens
   a window bound to any profile, and "Profile Manager..." — also
-  reachable from Tools > Profiles... and Preferences > General —
+  reachable from Tools > Profiles... and Preferences > Profiles & Sync —
   which creates, renames, deletes (type-to-confirm; the default
   profile cannot be deleted) and opens windows on profiles kept
   under their own data folders.
@@ -392,18 +405,26 @@ browsing profile:
 - **Sharing** — "Copy Clean Link" strips tracking parameters;
   "Show QR" renders a link as a QR code.
 - **Preferences** — opens as a tab (one per window), Vivaldi-style
-  vertical sidebar navigation with a filter field that finds settings
-  by page title and control labels, scrollable pages capped to the
-  screen so buttons never clip, dedicated Search and Containers pages.
-  General page has an inline Language selector (System default /
-  installed translations / English) that applies immediately.
+  vertical sidebar navigation organized around tasks rather than
+  implementation modules: General, Search & Address Bar, Appearance,
+  Tabs & Windows, Privacy & Security, Network, Passwords & Autofill,
+  Downloads, Containers, Extensions & Scripts, Performance, Profiles &
+  Sync and Advanced. High-value controls are searchable by label and
+  keyword; advanced or compatibility-heavy sections collapse behind
+  disclosure rows so the safe everyday path stays visible without
+  removing expert controls. Pages are scrollable and capped to the
+  screen so buttons never clip. General has an inline Language
+  selector (System default / installed translations / English) that
+  applies immediately.
 - **History manager** — "Show All History" (Ctrl+H) opens in a tab
   instead of a floating window; entries open in new tabs.
 - **Look & feel** — Theme selector (System default / Light / Dark,
   `ARKTOS_COLOR_SCHEME` override), bundled icon sets
   (Adwaita/Breeze/Tabler/Lucide, light+dark variants — Tabler is the default
   so every menu glyph ships in the bundle), flat palette-aware chrome with a consistent
-  spacing rhythm, status-bar load
+  spacing rhythm, modern rounded controls derived from the active
+  palette (pill address field, switch-style settings toggles, rounded
+  buttons/menus/tooltips/selections and slim scrollbars), status-bar load
   indicator, zoom control and per-tab memory/bandwidth readouts
   (Linux), domain-emphasized anti-phishing address
   bar with IDN punycode display.
@@ -412,10 +433,12 @@ browsing profile:
 
 - **Omnibox** — address-shaped input navigates, everything else
   searches the default engine (DuckDuckGo by default).
-- **Engine management** — a dedicated Search settings page with an
-  inline engine editor (name, nickname, search/suggest/image URLs, POST
-  params), per-context engine choices (default / private-window /
-  image search) and shortcut nicknames (@bookmarks, @history, @tabs).
+- **Engine management** — a dedicated Search & Address Bar settings
+  page with per-context engine choices (default / private-window /
+  image search). The full engine editor (name, nickname,
+  search/suggest/image URLs, POST params) and shortcut nicknames
+  (@bookmarks, @history, @tabs) remain available in collapsed
+  power-user sections.
 - **Bundled engines** — DuckDuckGo (default), Google, Bing, Qwant,
   Startpage, Ecosia, Yahoo, Wikipedia, YouTube and Reddit, each with
   its own icon and a default keyword
@@ -825,7 +848,8 @@ core landed and UX/completion work still landing.
 - **Content & script control**
   - Per-site JavaScript allow/block with blocked-scripts bar
   - Three security tiers (Standard/Safer/Safest) for script and media
-    on insecure pages
+    on insecure pages, with Safer/Safest also raising fingerprinting
+    and WebRTC protection floors without overwriting manual settings
   - Consent gates for external protocols, adblock-list downloads and
     remote trust-list refreshes; command-line URLs treated as untrusted
   - Address-bar paste/drop strips a leading `javascript:` scheme before
@@ -1096,18 +1120,16 @@ On Windows `nmake`/`jom` replaces `make`; macOS uses `make` as usual.
 
 ### Translations
 
-UI catalogs live in `src/locale/*.ts` (21 locales) and are listed in
-`TRANSLATIONS` by `src/locale/locale.pri` (included from
-`src/src.pro`). Every build runs `lrelease` through the `updateqm`
-extra compiler into `src/.qm/locale/` — one of the directories
-`LanguageManager` scans at startup, alongside the installed
-`<datadir>/arktos/locale` and the bundle layout. Pick a language
-under Preferences → General → Language; "System default" follows
-`QLocale::system()`.
+UI catalogs live in `src/locale/*.ts` (21 locales). The cmake build
+compiles them with `lrelease` into the build tree and installs them as
+`<datadir>/arktos/locale/<locale>.qm`; portable bundles carry the same
+catalogs beside the app data. Pick a language under Preferences →
+General → Language; "System default" follows `QLocale::system()`.
 
-To refresh the catalogs after source-string changes run `lupdate`
-against the project (`lupdate src/src.pro`), then build as usual.
-`src/locale/calculate_completion.sh` prints a per-catalog
+To refresh the catalogs after source-string changes, run `lupdate`
+over the C++ sources and the settings UI (`src/locale/*.ts` are the
+outputs to update), then build as usual so `lrelease` regenerates the
+`.qm` files. `src/locale/calculate_completion.sh` prints a per-catalog
 percent-done table. `src/locale/maintainers` is attribution for the
 upstream Arora translation authors — Arktos catalogs are completed on
 the `lang-work` branch by the translation task lane and reviewed by

@@ -1,3 +1,17 @@
+Arktos 1.4.4 — settings reorganization, composed security tiers, app lock and the modern chrome recipe.
+
+Preferences is reorganized around user tasks rather than implementation modules: General, Search & Address Bar, Appearance, Tabs & Windows, Privacy & Security, Network, Passwords & Autofill, Downloads, Containers, Extensions & Scripts, Performance, Profiles & Sync and Advanced. Misplaced controls now have canonical homes, dense pages are split into semantic groups, profile/vault controls are consolidated with Sync, and advanced or compatibility-heavy sections collapse behind disclosure rows without removing expert controls. The visible sidebar order is now explicit and independent of the persisted internal page indexes.
+
+Settings search is control-aware. High-value settings can be found by label or keyword, and choosing a result opens the right page, expands collapsed sections, scrolls to the control and focuses it. The command palette exposes those same settings controls, so a query such as WebRTC, download segments or profile vault can jump directly to the relevant setting instead of only opening a whole preferences page.
+
+The Privacy page now presents Standard / Safer / Safest as a single security-level slider. Safer raises the fingerprint-resistance floor and Safest additionally forces strict WebRTC IP protection while preserving the user's manual checkbox choices; returning to Standard restores those choices rather than overwriting them. Engines that cannot implement a protection report the limitation through the capability hint instead of pretending it is active. App lock can require a PIN before any browser window or profile content appears, either at startup only or again after a configurable idle timeout; only a salted iterated hash is stored.
+
+The chrome recipe is modernized across the application: the address field is a full-height pill, settings toggles use switch-style controls, buttons, menus, tooltips, selections and scrollbars share a rounded palette-derived design, macOS uses a translucent address-field fill over the unified toolbar material, and Windows dark mode now carries the browser palette into the native title bar. Linux/Wayland deb and rpm windows again resolve the correct application icon.
+
+This is also the first release built exclusively with cmake; the qmake build system was removed. Release packaging was repaired across Linux, Windows, macOS and flatpak, including cmake-generated translations in the packaged artifacts. The bundled rustcore dependency line now uses a minimally patched rusqlite 0.40.2 with libsqlite3-sys 0.39.1/SQLite 3.54.1 to address CVE-2026-119375, and curve25519-dalek is pinned to 5.1.0. The release-candidate tree passed the static-analysis, memory-check, dead-code, supply-chain, packaging-inventory and targeted settings/privacy/Rust test gates.
+
+Experimental software, provided as is.
+
 Arktos 1.4.3 — dependency refresh.
 
 Fixes the URL bar eating edits: clicking back into a populated address field and pressing Backspace wiped the whole URL instead of deleting character-wise — the one-key clear now only fires at cursor position 0, its original dead-stop design case.

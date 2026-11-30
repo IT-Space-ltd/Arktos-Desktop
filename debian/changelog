@@ -1,7 +1,21 @@
 arktos (1.4.4) unstable; urgency=medium
 
-  * App lock: PIN gate at startup + optional idle relock, Settings/Privacy.
+  * Settings reorganization: task-first pages, explicit stable sidebar
+    mapping, semantic groups, Profiles & Sync consolidation and
+    progressive disclosure for advanced controls.
+  * Control-aware settings search plus command-palette deep links to
+    individual settings controls.
+  * Privacy security level is now a Standard/Safer/Safest slider;
+    Safer/Safest compose fingerprinting and WebRTC floors without
+    overwriting manual settings.
+  * App lock: PIN gate at startup + optional idle relock, with only a
+    salted iterated hash stored.
+  * Modern palette-derived chrome recipe, switch-style settings
+    toggles, macOS translucent omnibox, Windows dark title bar and
+    Linux/Wayland window-icon fix.
   * cmake is now the only build system; qmake removed entirely.
+  * Supply-chain security: patched rusqlite uses bundled SQLite
+    3.54.1 for CVE-2026-119375; curve25519-dalek 5.1.0.
 
  -- IT-Space <info@it-space.hu>  Mon, 30 Nov 2026 12:04:54 +0100
 

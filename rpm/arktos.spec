@@ -45,7 +45,7 @@
 %global debug_package %{nil}
 
 Name:           arktos
-Version:        1.4.3
+Version:        1.4.4
 # openSUSE convention: Release 0, the build service increments it.
 Release:        0
 Summary:        Experimental Qt 6 / QtWebEngine web browser
@@ -214,6 +214,14 @@ rm -rf "%{buildroot}"
 %license /usr/share/doc/arktos/LICENSE.GPL3
 
 %changelog
+* Mon Nov 30 2026 Arktos Developers <devin@cognition.ai>
+- Arktos 1.4.4: task-first settings reorganization with progressive
+  disclosure, control-aware settings search and command-palette deep
+  links; Standard/Safer/Safest security slider composing fingerprint
+  and WebRTC floors; app lock; modern chrome recipe; cmake-only build;
+  Windows/macOS/Linux/flatpak packaging fixes; patched rusqlite with
+  SQLite 3.54.1 for CVE-2026-119375 and curve25519-dalek 5.1.0.
+
 * Fri Nov 27 2026 Arktos Developers <devin@cognition.ai>
 - Arktos 1.4.3: URL-bar edit fix (one-key clear only at cursor
   position 0 — mid-text Backspace no longer wipes the URL), rustcore

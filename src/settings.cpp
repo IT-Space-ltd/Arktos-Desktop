@@ -167,6 +167,7 @@ constexpr SettingsNavEntry settingsNavOrder[] = {
 #include <qfile.h>
 #include <qfontdialog.h>
 #include <qformlayout.h>
+#include <qgridlayout.h>
 #include <qgroupbox.h>
 #include <qlabel.h>
 #include <qjsonarray.h>
@@ -842,41 +843,54 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     // DOH01: the DoH endpoint field only matters to the two Custom
     // modes — keep it greyed otherwise.
     // App lock — PIN gate on browser launch (mobile-style).  Added
-    // programmatically after the WebRTC row on the Privacy page: the
-    // enable checkbox persists privacy/appLockEnabled and the button
+    // programmatically as a visible Privacy page group: the enable
+    // checkbox persists privacy/appLockEnabled and the button
     // (re)provisions the salted hash.  Biometric unlock is the
     // platform layer roadmap item on top of this gate.
     {
-        QWidget *privacyParent = webrtcProtection->parentWidget();
+        QGroupBox *cookiesGroup = findChild<QGroupBox *>(
+            QLatin1String("cookiesGroupBox"));
+        QWidget *privacyParent = cookiesGroup ? cookiesGroup->parentWidget()
+                                              : webrtcProtection->parentWidget();
         QBoxLayout *privacyLayout =
             qobject_cast<QBoxLayout *>(privacyParent->layout());
+        QGroupBox *appLockGroup = new QGroupBox(tr("App Lock"), privacyParent);
+        appLockGroup->setObjectName(QLatin1String("appLockGroup"));
+        QGridLayout *appLockLayout = new QGridLayout(appLockGroup);
+        appLockLayout->setContentsMargins(8, 4, 8, 8);
         QCheckBox *appLockEnabled =
-            new QCheckBox(tr("Require PIN on startup (app lock)"), privacyParent);
+            new QCheckBox(tr("Require PIN on startup (app lock)"), appLockGroup);
         appLockEnabled->setObjectName(QLatin1String("appLockEnabled"));
         QPushButton *appLockSetPin =
-            new QPushButton(tr("Set / change PIN…"), privacyParent);
+            new QPushButton(tr("Set / change PIN…"), appLockGroup);
         appLockSetPin->setObjectName(QLatin1String("appLockSetPin"));
+        appLockSetPin->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+        appLockLayout->addWidget(appLockEnabled, 0, 0, 1, 2);
+        appLockLayout->addWidget(appLockSetPin, 0, 2);
+        QLabel *appLockWhenLabel = new QLabel(
+            tr("When to lock:"), appLockGroup);
+        QComboBox *appLockWhen = new QComboBox(appLockGroup);
+        appLockWhen->setObjectName(QLatin1String("appLockWhen"));
+        appLockWhen->addItem(tr("At startup only"));
+        appLockWhen->addItem(tr("At startup and after idle timeout"));
+        appLockWhen->setCurrentIndex(AppLock::lockWhen() == 1 ? 1 : 0);
+        appLockWhen->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+        QLabel *appLockIdleLabel = new QLabel(
+            tr("Lock after minutes idle:"), appLockGroup);
+        QSpinBox *appLockIdle = new QSpinBox(appLockGroup);
+        appLockIdle->setObjectName(QLatin1String("appLockIdleMinutes"));
+        appLockIdle->setRange(1, 240);
+        appLockIdle->setValue(AppLock::idleMinutes());
+        appLockIdle->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+        appLockLayout->addWidget(appLockWhenLabel, 1, 0);
+        appLockLayout->addWidget(appLockWhen, 1, 1);
+        appLockLayout->addWidget(appLockIdleLabel, 2, 0);
+        appLockLayout->addWidget(appLockIdle, 2, 1);
+        appLockLayout->setColumnStretch(2, 1);
         if (privacyLayout) {
-            int row = privacyLayout->indexOf(webrtcProtection);
-            privacyLayout->insertWidget(row + 1, appLockEnabled);
-            privacyLayout->insertWidget(row + 2, appLockSetPin);
-            QLabel *appLockWhenLabel = new QLabel(
-                tr("When to lock:"), privacyParent);
-            QComboBox *appLockWhen = new QComboBox(privacyParent);
-            appLockWhen->setObjectName(QLatin1String("appLockWhen"));
-            appLockWhen->addItem(tr("At startup only"));
-            appLockWhen->addItem(tr("At startup and after idle timeout"));
-            appLockWhen->setCurrentIndex(AppLock::lockWhen() == 1 ? 1 : 0);
-            QLabel *appLockIdleLabel = new QLabel(
-                tr("Lock after minutes idle:"), privacyParent);
-            QSpinBox *appLockIdle = new QSpinBox(privacyParent);
-            appLockIdle->setObjectName(QLatin1String("appLockIdleMinutes"));
-            appLockIdle->setRange(1, 240);
-            appLockIdle->setValue(AppLock::idleMinutes());
-            privacyLayout->insertWidget(row + 3, appLockWhenLabel);
-            privacyLayout->insertWidget(row + 4, appLockWhen);
-            privacyLayout->insertWidget(row + 5, appLockIdleLabel);
-            privacyLayout->insertWidget(row + 6, appLockIdle);
+            int row = cookiesGroup ? privacyLayout->indexOf(cookiesGroup) : -1;
+            privacyLayout->insertWidget(row >= 0 ? row + 1 : privacyLayout->count(),
+                                        appLockGroup);
             const auto syncLockUi = [appLockEnabled, appLockWhen,
                                      appLockIdle, appLockWhenLabel,
                                      appLockIdleLabel]() {
@@ -900,9 +914,6 @@ SettingsDialog::SettingsDialog(QWidget *parent)
                              [](int minutes) {
                 AppLock::setIdleMinutes(minutes);
             });
-        } else {
-            appLockEnabled->setParent(privacyParent);
-            appLockSetPin->setParent(privacyParent);
         }
         appLockEnabled->setChecked(AppLock::isEnabled() && AppLock::hasPin());
         connect(appLockEnabled, &QCheckBox::toggled, this, [this](bool on) {
