@@ -404,6 +404,13 @@ target_compile_definitions(arktoslib PUBLIC ${RUST_DEFS})
 if(UNIX)
     set(PLATFORM_LIBS dl m)
 endif()
+if(WIN32)
+    # qmake parity (rustcore.pri/rustdl.pri): the rust staticlibs need
+    # these system libs — rustc's /defaultlib directives do not
+    # propagate out of a staticlib reliably (ntdll!NtCreateNamedPipeFile
+    # in std's child_pipe being the observed casualty).
+    list(APPEND PLATFORM_LIBS advapi32 bcrypt ntdll userenv ws2_32)
+endif()
 if(APPLE)
     # rust security-framework crate (keychain/authorization surface in
     # rustcore+rustdl) — qmake linked these via the .pri files.
