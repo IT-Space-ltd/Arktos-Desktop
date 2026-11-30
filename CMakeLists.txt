@@ -27,7 +27,7 @@ set(CMAKE_AUTORCC ON)
 find_package(Qt6 REQUIRED COMPONENTS
     Core Gui Widgets Network PrintSupport WebEngineWidgets
     QuickWidgets WebChannel UiTools Core5Compat Svg DBus OpenGLWidgets
-    Qml Positioning)
+    Qml Positioning LinguistTools)
 
 # ---- sources: ground truth mirrored from the qmake compile set ----
 set(SRCDIR ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -305,8 +305,12 @@ target_include_directories(arktoslib PUBLIC
     src/opensearch src/rustcore/include src/rustdl/include src/sandbox
     src/tor src/useragent tools/htmlToXBel)
 
-target_compile_options(arktoslib PRIVATE -Wall -Wextra -Wdeprecated
-    -Wdeprecated-declarations)
+if(MSVC)
+    target_compile_options(arktoslib PRIVATE /W3)
+else()
+    target_compile_options(arktoslib PRIVATE -Wall -Wextra -Wdeprecated
+        -Wdeprecated-declarations)
+endif()
 
 # ---- servo backend: mirrors engine.pri — compiled only when a ----
 # servo-embed cdylib artifact exists on disk (or ARKTOS_SERVO=ON).
@@ -355,8 +359,16 @@ if(EXISTS ${RUSTDL_LIB})
 endif()
 target_compile_definitions(arktoslib PUBLIC ${RUST_DEFS})
 
+if(UNIX)
+    set(PLATFORM_LIBS dl m)
+endif()
+if(APPLE)
+    # rust security-framework crate (keychain/authorization surface in
+    # rustcore+rustdl) — qmake linked these via the .pri files.
+    list(APPEND PLATFORM_LIBS "-framework Security" "-framework CoreFoundation")
+endif()
 target_link_libraries(arktoslib PUBLIC
-    ${RUST_LIBS} dl m
+    ${RUST_LIBS} ${PLATFORM_LIBS}
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::PrintSupport
     Qt6::WebEngineWidgets Qt6::QuickWidgets Qt6::WebChannel
     Qt6::UiTools Qt6::Core5Compat Qt6::Svg Qt6::DBus
@@ -397,14 +409,24 @@ if(ARKTOS_UNITTESTS)
     include(${CMAKE_CURRENT_SOURCE_DIR}/autotests.cmake)
 endif()
 
+# ---- translations: qmake ran lrelease into src/.qm/locale; nothing ----
+# generates those files now.  Compile the .ts set in the build tree and
+# install from there — same basename.qm naming LanguageManager probes.
+file(GLOB TS_FILES CONFIGURE_DEPENDS src/locale/*.ts)
+set(QM_FILES "")
+if(TS_FILES)
+    qt_add_lrelease(arktos TS_FILES ${TS_FILES}
+        QM_FILES_OUTPUT_VARIABLE QM_FILES
+        OUTPUT_LOCATION ${CMAKE_CURRENT_BINARY_DIR}/locale)
+endif()
+
 # ---- install rules (replicating the qmake INSTALLS inventory) ----
 include(GNUInstallDirs)
 if(UNIX AND NOT APPLE)
     install(TARGETS arktos RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     install(PROGRAMS src/sandbox/arktos-sandbox
             DESTINATION ${CMAKE_INSTALL_BINDIR})
-    install(DIRECTORY src/.qm/locale
-            DESTINATION share/arktos)
+    install(FILES ${QM_FILES} DESTINATION share/arktos/locale)
     install(FILES BuildProcess/arktos.desktop
             DESTINATION share/applications)
     install(FILES src/data/arktos.xpm DESTINATION share/pixmaps)
