@@ -83,6 +83,7 @@
 #include "browsermainwindow.h"
 #include "browserprofile.h"
 #include "browsertheme.h"
+#include "collapsiblesection.h"
 #include "containermanager.h"
 #include "cookiedialog.h"
 #include "devtoolswindow.h"
@@ -150,6 +151,7 @@
 #include <QSignalBlocker>
 #include <qstackedwidget.h>
 #include <qstandarditemmodel.h>
+#include <qslider.h>
 #include <qstandardpaths.h>
 #include <qstyle.h>
 #include <qtabwidget.h>
@@ -201,6 +203,11 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     : QWidget(parent)
 {
     setupUi(this);
+
+    CollapsibleSection::attach(groupBox, false);
+    CollapsibleSection::attach(hardeningGroupBox, false);
+    CollapsibleSection::attach(pdfGroupBox, false);
+    CollapsibleSection::attach(fingerprintGroupBox, false);
 
     // PREFS01: the page is tab-hosted, so the button box connects by
     // hand — the .ui can't target accept()/reject() on a QWidget root.
@@ -786,7 +793,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
 
     // SECLVL: the tier combo's hint text (and the Enable Javascript
     // checkbox's enabled state under Safest) follow the selection.
-    connect(securityLevelCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+    connect(securityLevelSlider, &QSlider::valueChanged,
             this, [this](int) { updateSecurityLevelHint(); });
     updateSecurityLevelHint();
 
@@ -1220,6 +1227,9 @@ void SettingsDialog::changeEvent(QEvent *event)
 void SettingsDialog::retranslate()
 {
     retranslateUi(this);
+    for (QGroupBox *box : {groupBox, hardeningGroupBox,
+                           pdfGroupBox, fingerprintGroupBox})
+        CollapsibleSection::syncTitle(box);
     updateSecurityLevelHint();
     updateContentBlockerStatus();
     updateEnergySaverStatus();
@@ -1845,7 +1855,7 @@ void SettingsDialog::loadFromSettings()
     // checkbox state is shown.
     fingerprintProtection->setChecked(
         FingerprintProtector::instance()->isEnabled());
-    securityLevelCombo->setCurrentIndex(qBound(
+    securityLevelSlider->setValue(qBound(
         int(PrivacyRequestInterceptor::Standard),
         settings.value(QLatin1String("securityLevel"),
                        int(PrivacyRequestInterceptor::Standard)).toInt(),
@@ -2305,7 +2315,7 @@ void SettingsDialog::saveToSettings()
     settings.setValue(QLatin1String("reportUtcTimezone"), reportUtcTimezone->isChecked());
     settings.setValue(QLatin1String("normalizeAcceptLanguage"), normalizeAcceptLanguage->isChecked());
     settings.setValue(QLatin1String("fingerprintProtection"), fingerprintProtection->isChecked());
-    settings.setValue(QLatin1String("securityLevel"), securityLevelCombo->currentIndex());
+    settings.setValue(QLatin1String("securityLevel"), securityLevelSlider->value());
     settings.endGroup();
 
     // TRUST06/TRUST02: consumers read the keys live
@@ -3841,7 +3851,24 @@ void SettingsDialog::clearPermissions()
 // user's manual setting.
 void SettingsDialog::updateSecurityLevelHint()
 {
-    const int level = securityLevelCombo->currentIndex();
+    const int level = securityLevelSlider->value();
+    const auto markTierLabel = [level](QLabel *label, int tier) {
+        QFont font = label->font();
+        font.setBold(level == tier);
+        label->setFont(font);
+    };
+    markTierLabel(securityStandardLabel,
+                  int(PrivacyRequestInterceptor::Standard));
+    markTierLabel(securitySaferLabel,
+                  int(PrivacyRequestInterceptor::Safer));
+    markTierLabel(securitySafestLabel,
+                  int(PrivacyRequestInterceptor::Safest));
+    QLabel *tierLabel = level == int(PrivacyRequestInterceptor::Safest)
+        ? securitySafestLabel
+        : level == int(PrivacyRequestInterceptor::Safer)
+            ? securitySaferLabel : securityStandardLabel;
+    securityLevelSlider->setAccessibleName(
+        tr("Security level: %1").arg(tierLabel->text()));
     QString hint;
     switch (level) {
     default:

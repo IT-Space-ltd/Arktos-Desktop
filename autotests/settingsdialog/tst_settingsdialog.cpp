@@ -44,6 +44,7 @@
 #include <qtcpserver.h>
 #include <qtcpsocket.h>
 #include <qtemporarydir.h>
+#include <qtoolbutton.h>
 #include <qwebengineprofile.h>
 
 #include "settings.h"
@@ -139,6 +140,7 @@ private slots:
     void extensionReview();
     void permissionsPage();
     void securityLevelHint();
+    void privacyDisclosureSections();
     void extensionPage();
     void extensionHostedStatus();
     void credentialsPage();
@@ -3163,38 +3165,107 @@ void tst_SettingsDialog::permissionsPage()
     dialog.permissionClearAllButton->click();
 }
 
-// COV05: the privacy tier combo drives updateSecurityLevelHint() —
+// COV05: the privacy tier slider drives updateSecurityLevelHint() —
 // each tier rewrites the hint text and greys the manual controls its
 // floor currently overrides.
 void tst_SettingsDialog::securityLevelHint()
 {
     SettingsDialog dialog;
-    QCOMPARE(dialog.securityLevelCombo->count(), 3);
-    for (int i = 0; i < dialog.securityLevelCombo->count(); ++i) {
-        dialog.securityLevelCombo->setCurrentIndex(i);
+    QCOMPARE(dialog.securityLevelSlider->minimum(), 0);
+    QCOMPARE(dialog.securityLevelSlider->maximum(), 2);
+    QCOMPARE(dialog.securityLevelSlider->tickInterval(), 1);
+    QCOMPARE(dialog.securityLevelSlider->pageStep(), 1);
+    for (int i = 0; i <= dialog.securityLevelSlider->maximum(); ++i) {
+        dialog.securityLevelSlider->setValue(i);
         QVERIFY(!dialog.securityLevelHint->text().isEmpty());
     }
+    dialog.securityLevelSlider->setValue(0);
+    QVERIFY(dialog.securityStandardLabel->font().bold());
+    QVERIFY(!dialog.securitySaferLabel->font().bold());
+    QVERIFY(!dialog.securitySafestLabel->font().bold());
 
     // SECLVL: tier-overridden manual controls grey out while the hint
     // names the raised floor; Standard hands every manual toggle back.
-    dialog.securityLevelCombo->setCurrentIndex(1);   // Safer
+    dialog.securityLevelSlider->setValue(1);   // Safer
     QVERIFY(dialog.securityLevelHint->text().contains(
                 QLatin1String("fingerprint")));
     QVERIFY(dialog.enableJavascript->isEnabled());
     QVERIFY(!dialog.fingerprintProtection->isEnabled());
     QVERIFY(dialog.webrtcProtection->isEnabled());
+    QVERIFY(!dialog.securityStandardLabel->font().bold());
+    QVERIFY(dialog.securitySaferLabel->font().bold());
+    QVERIFY(!dialog.securitySafestLabel->font().bold());
 
-    dialog.securityLevelCombo->setCurrentIndex(2);   // Safest
+    dialog.securityLevelSlider->setValue(2);   // Safest
     QVERIFY(dialog.securityLevelHint->text().contains(
                 QLatin1String("WebRTC")));
     QVERIFY(!dialog.enableJavascript->isEnabled());
     QVERIFY(!dialog.fingerprintProtection->isEnabled());
     QVERIFY(!dialog.webrtcProtection->isEnabled());
+    QVERIFY(dialog.securitySafestLabel->font().bold());
 
-    dialog.securityLevelCombo->setCurrentIndex(0);   // Standard
+    dialog.securityLevelSlider->setValue(0);   // Standard
     QVERIFY(dialog.enableJavascript->isEnabled());
     QVERIFY(dialog.fingerprintProtection->isEnabled());
     QVERIFY(dialog.webrtcProtection->isEnabled());
+
+    dialog.securityLevelSlider->setValue(2);
+    dialog.accept();
+    ProfileSettings settings;
+    QCOMPARE(settings.value(QLatin1String("privacy/securityLevel")).toInt(), 2);
+    {
+        SettingsDialog reloaded;
+        QCOMPARE(reloaded.securityLevelSlider->value(), 2);
+    }
+    settings.remove(QLatin1String("privacy/securityLevel"));
+}
+
+// SETIA02: advanced Privacy sections start collapsed behind real
+// disclosure buttons; everyday protection and the tier slider stay visible.
+void tst_SettingsDialog::privacyDisclosureSections()
+{
+    SettingsDialog dialog;
+    const QList<QGroupBox *> collapsed = {
+        dialog.groupBox, dialog.hardeningGroupBox,
+        dialog.pdfGroupBox, dialog.fingerprintGroupBox,
+    };
+    for (QGroupBox *box : collapsed) {
+        QVERIFY(box->isHidden());
+        QVERIFY(box->title().isEmpty());
+        QToolButton *header = dialog.findChild<QToolButton *>(
+            box->objectName() + QLatin1String("Disclosure"));
+        QVERIFY(header);
+        QVERIFY(header->isCheckable());
+        QVERIFY(!header->isChecked());
+        QCOMPARE(header->arrowType(), Qt::RightArrow);
+        QVERIFY(!header->text().isEmpty());
+
+        header->click();
+        QVERIFY(!box->isHidden());
+        QVERIFY(header->isChecked());
+        QCOMPARE(header->arrowType(), Qt::DownArrow);
+        header->click();
+        QVERIFY(box->isHidden());
+    }
+
+    for (QGroupBox *box : {dialog.securityLevelGroupBox,
+                           dialog.contentBlockingGroup,
+                           dialog.cookiesGroupBox,
+                           dialog.permissionsGroupBox,
+                           dialog.siteTrustGroupBox})
+        QVERIFY(!box->isHidden());
+    QCOMPARE(dialog.blockPopupWindows->parentWidget(),
+             static_cast<QWidget *>(dialog.contentBlockingGroup));
+
+    QEvent languageChange(QEvent::LanguageChange);
+    QApplication::sendEvent(&dialog, &languageChange);
+    for (QGroupBox *box : collapsed) {
+        QVERIFY(box->title().isEmpty());
+        QToolButton *header = dialog.findChild<QToolButton *>(
+            box->objectName() + QLatin1String("Disclosure"));
+        QVERIFY(header);
+        QVERIFY(!header->text().isEmpty());
+    }
 }
 
 // EXT01/EXT03: the Extensions page over a real session-loaded
