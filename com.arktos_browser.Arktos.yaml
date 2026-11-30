@@ -171,6 +171,13 @@ modules:
       # build gets (SRV01; the servo-embed module above guarantees the
       # artifact on x86_64, other arches skip it and stay servo-less).
       - if [ "$(uname -m)" = x86_64 ]; then mkdir -p spikes/servo/servo-embed/target/release && cp -a /app/lib/libservo_embed.so spikes/servo/servo-embed/target/release/; fi
+      # the rust ffi staticlibs — qmake compiled these inside the build;
+      # cmake's artifact probe links whatever exists at configure time.
+      # env -u scrubs flatpak-builder's *FLAGS (aws-lc-sys jitterentropy
+      # needs its own -O0) — same scrub the servo-embed module applies.
+      - env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS cargo build -j "${FLATPAK_BUILDER_N_JOBS:-4}" --release --locked --manifest-path src/adblock/rust/Cargo.toml
+      - env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS cargo build -j "${FLATPAK_BUILDER_N_JOBS:-4}" --release --locked --manifest-path src/rustcore/Cargo.toml
+      - env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS cargo build -j "${FLATPAK_BUILDER_N_JOBS:-4}" --release --locked --manifest-path src/rustdl/Cargo.toml
       - cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/app -DCMAKE_PREFIX_PATH=/app
       - cmake --build build --target arktos -j${FLATPAK_BUILDER_N_JOBS}
       - cmake --install build

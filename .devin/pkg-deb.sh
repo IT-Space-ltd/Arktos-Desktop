@@ -45,6 +45,19 @@ note() { echo "pkg-deb: $*"; }
 [ -x "$QTDIR/bin/qmake" ] || note "no qmake at $QTDIR/bin — cmake only needs the Qt prefix path"
 
 cmd_build() {
+    # The rust crates are statically linked — build their archives when
+    # the sources are here and cargo exists; cmake's artifact probe
+    # auto-links whatever is on disk at configure time.
+    local crate dir
+    for crate in adblock/rust rustcore rustdl; do
+        dir="$SRCROOT/src/$crate"
+        [ -f "$dir/Cargo.toml" ] || continue
+        ls "$dir"/target/release/libarktos_*.a >/dev/null 2>&1 && continue
+        command -v cargo >/dev/null || continue
+        (cd "$dir" && cargo build --release --locked) \
+            || fail "cargo build failed: $crate"
+    done
+
     # cmake is the only build system.  Rust crates auto-link when their
     # release archives exist on disk — same autodetection semantics the
     # qmake CONFIG tokens had.  CMAKE_PREFIX_PATH points at the Qt

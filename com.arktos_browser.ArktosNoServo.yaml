@@ -51,9 +51,12 @@ modules:
 - name: arktos
   buildsystem: simple
   build-commands:
+  - env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS cargo build -j "${FLATPAK_BUILDER_N_JOBS:-4}" --release --locked --manifest-path src/adblock/rust/Cargo.toml
+  - env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS cargo build -j "${FLATPAK_BUILDER_N_JOBS:-4}" --release --locked --manifest-path src/rustcore/Cargo.toml
+  - env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS cargo build -j "${FLATPAK_BUILDER_N_JOBS:-4}" --release --locked --manifest-path src/rustdl/Cargo.toml
   - cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/app -DCMAKE_PREFIX_PATH=/app
-      - cmake --build build --target arktos -j${FLATPAK_BUILDER_N_JOBS}
-      - cmake --install build
+  - cmake --build build --target arktos -j${FLATPAK_BUILDER_N_JOBS}
+  - cmake --install build
   - grep -q ac_init /app/bin/arktos
   - install -Dm644 flatpak/com.arktos_browser.ArktosNoServo.metainfo.xml /app/share/metainfo/com.arktos_browser.ArktosNoServo.metainfo.xml
   - sed -i -E "s/^(Name(\[[^]]*\])?=.*)$/\1 (No Servo)/" /app/share/applications/arktos.desktop

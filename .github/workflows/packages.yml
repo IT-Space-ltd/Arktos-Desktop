@@ -321,6 +321,16 @@ jobs:
           "QTDIR=$qt" >> $env:GITHUB_ENV
           "$qt\bin" >> $env:GITHUB_PATH
 
+      - name: Build rust ffi archives
+        # qmake used to compile these inside the build via the .pri
+        # files — with cmake nothing else builds them, and cmake's
+        # artifact probe auto-links whatever exists at configure time.
+        shell: pwsh
+        run: |
+          cargo build --release --locked --manifest-path src/adblock/rust/Cargo.toml
+          cargo build --release --locked --manifest-path src/rustcore/Cargo.toml
+          cargo build --release --locked --manifest-path src/rustdl/Cargo.toml
+
       - name: Build
         shell: cmd
         run: |
@@ -342,10 +352,10 @@ jobs:
           echo VCToolsRedistDir=%VCToolsRedistDir%>> %GITHUB_ENV%
           rem cmake is the only build system.  NMake generator matches
           rem the vcvars environment this step already loaded.
-          "%QTDIR%\bin\cmake.exe" -S . -B build-cmake -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="%QTDIR%"
+          cmake -S . -B build-cmake -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="%QTDIR%"
           rem Packaging only needs the app — the autotest targets aren't
           rem deployed. Build just the browser target.
-          "%QTDIR%\bin\cmake.exe" --build build-cmake --target arktos
+          cmake --build build-cmake --target arktos
 
       - name: Deploy
         shell: pwsh
@@ -493,6 +503,14 @@ jobs:
         run: |
           cargo build --release --manifest-path spikes/servo/servo-embed/Cargo.toml
           test -f spikes/servo/servo-embed/target/release/libservo_embed.dylib
+
+      - name: Build rust ffi archives
+        # see the windows leg — qmake built these internally, cmake
+        # auto-links whatever the probe finds at configure time.
+        run: |
+          cargo build --release --locked --manifest-path src/adblock/rust/Cargo.toml
+          cargo build --release --locked --manifest-path src/rustcore/Cargo.toml
+          cargo build --release --locked --manifest-path src/rustdl/Cargo.toml
 
       - name: Build
         run: |

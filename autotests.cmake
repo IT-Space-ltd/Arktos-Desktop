@@ -32,7 +32,12 @@ function(arktos_autotest target)
         target_compile_options(${target} PRIVATE
             -UQT_NO_CAST_FROM_ASCII -UQT_NO_CAST_TO_ASCII)
     endif()
-    add_test(NAME ${target} COMMAND ${target})
+    # cwd = the suite's own source dir: fixture files (myhistory.txt
+    # et al.) resolve cwd-relative, exactly as the qmake era ran them.
+    list(GET ARG_SOURCES 0 _first_src)
+    get_filename_component(_suite_dir "${_first_src}" DIRECTORY)
+    add_test(NAME ${target} COMMAND ${target}
+             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/${_suite_dir})
 endfunction()
 
 
