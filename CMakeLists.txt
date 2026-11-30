@@ -285,9 +285,18 @@ target_compile_definitions(arktoslib PUBLIC
     QT_NO_CAST_FROM_ASCII
     QT_NO_CAST_TO_ASCII
     QT_STRICT_ITERATORS
-    DATADIR="/usr/local/share"
-    PKGDATADIR="/usr/local/share/arktos"
 )
+
+# The data paths are only consumed on unix (PKGDATADIR is Q_OS_UNIX-gated
+# at its use sites, DATADIR is legacy qmake parity).  They must stay off
+# Windows: DATADIR is an enum name in the SDK's objidl.h and a global
+# string macro of the same name breaks every TU that includes windows.h.
+if(UNIX)
+    target_compile_definitions(arktoslib PUBLIC
+        DATADIR="/usr/local/share"
+        PKGDATADIR="/usr/local/share/arktos"
+    )
+endif()
 
 # git version embedding (mirrors src.pri)
 find_package(Git QUIET)
