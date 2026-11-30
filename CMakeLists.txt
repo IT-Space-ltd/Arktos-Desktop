@@ -316,6 +316,12 @@ target_include_directories(arktoslib PUBLIC
 
 if(MSVC)
     target_compile_options(arktoslib PRIVATE /W3)
+    # windows.h is included before any Qt header in its TUs (SDK ordering
+    # discipline) — so Qt never gets the chance to raise _WIN32_WINNT
+    # first. Define it globally or version-gated winuser APIs
+    # (AllowSetForegroundWindow & co.) disappear from the headers.
+    target_compile_definitions(arktoslib PRIVATE
+        _WIN32_WINNT=0x0A00 WINVER=0x0A00)
 else()
     target_compile_options(arktoslib PRIVATE -Wall -Wextra -Wdeprecated
         -Wdeprecated-declarations)

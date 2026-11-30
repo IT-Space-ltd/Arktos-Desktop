@@ -27,6 +27,10 @@
  * SUCH DAMAGE.
  */
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+
 #include "singleapplication.h"
 
 #include <qdir.h>
@@ -39,8 +43,6 @@
 
 #ifndef Q_OS_WIN
 #include <unistd.h>
-#else
-#include <windows.h>
 #endif
 
 // #define SINGALAPPLICATION_DEBUG
