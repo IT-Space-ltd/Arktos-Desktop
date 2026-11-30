@@ -1235,8 +1235,18 @@ void tst_SettingsDialog::settingsPageTopology()
 
     QCOMPARE(pageOf(dialog.expireHistory),
              int(SettingsDialog::PrivacyPage));
+    QCOMPARE(pageOf(dialog.languageGroupBox),
+             int(SettingsDialog::GeneralPage));
     QCOMPARE(pageOf(dialog.languageButton),
              int(SettingsDialog::GeneralPage));
+    QCOMPARE(pageOf(dialog.themeGroupBox),
+             int(SettingsDialog::AppearancePage));
+    QCOMPARE(pageOf(dialog.fontsGroupBox),
+             int(SettingsDialog::AppearancePage));
+    QCOMPARE(pageOf(dialog.tabBehaviorGroupBox),
+             int(SettingsDialog::TabSettingsPage));
+    QCOMPARE(pageOf(dialog.userStyleSheetGroupBox),
+             int(SettingsDialog::AdvancedPage));
     QCOMPARE(pageOf(dialog.profilesGroupBox),
              int(SettingsDialog::SyncPage));
     QCOMPARE(pageOf(dialog.credentialGroupBox),
@@ -2084,16 +2094,16 @@ void tst_SettingsDialog::circledSidebarIcons()
         "#D7E5F8", // General — blue
         "#D7F8F8", // Search — cyan
         "#F8E0D7", // Appearance — peach
+        "#FFE2B6", // Tabs & Windows — lt-amber
         "#D7F8E7", // Privacy — mint
-        "#FFE2B6", // Tab Settings — lt-amber
-        "#B2EBF2", // Proxy — teal
-        "#F8D7DF", // AutoFill — pink
-        "#F8F3D7", // Advanced — yellow
-        "#DAD7F8", // Extensions — lavender
-        "#EDD7F8", // Containers — purple
+        "#B2EBF2", // Network — teal
+        "#F8D7DF", // Passwords & Autofill — pink
         "#FFDDB0", // Downloads — amber
+        "#EDD7F8", // Containers — purple
+        "#DAD7F8", // Extensions — lavender
         "#F2BCF8", // Performance — lilac
-        "#E1F5FE", // Sync — ice
+        "#E1F5FE", // Profiles & Sync — ice
+        "#F8F3D7", // Advanced — yellow
     };
     const QByteArray shotDir = qgetenv("ARKTOS_SETTINGS_SHOT_DIR");
     if (!shotDir.isEmpty())
@@ -5166,34 +5176,33 @@ void tst_SettingsDialog::appearanceFieldBounds()
     QVERIFY(area);
     QVERIFY(area->widget());
 
-    const QList<QPair<QLabel *, QPushButton *>> rows = {
-        {dialog.standardLabel, dialog.standardFontButton},
-        {dialog.fixedLabel, dialog.fixedFontButton},
-        {dialog.acceptLanguagesLabel, dialog.languageButton}
-    };
-    for (const auto &row : rows) {
-        QVERIFY2(row.first->width() <= 300,
+    const auto checkRow = [&dialog](QLabel *field, QPushButton *button,
+                                    QScrollArea *pageArea) {
+        QVERIFY2(field->width() <= 300,
                  qPrintable(QStringLiteral(
                      "%1 width %2 exceeds cap")
-                     .arg(row.first->objectName())
-                     .arg(row.first->width())));
-        const int gap = row.second->x()
-                - (row.first->x() + row.first->width());
+                     .arg(field->objectName()).arg(field->width())));
+        QWidget *page = pageArea->widget();
+        const int fieldX = field->mapTo(page, QPoint(0, 0)).x();
+        const int buttonX = button->mapTo(page, QPoint(0, 0)).x();
+        const int gap = buttonX - (fieldX + field->width());
         QVERIFY2(gap >= 0 && gap <= 40,
                  qPrintable(QStringLiteral(
                      "%1..%2 gap %3 — button floated off the field")
-                     .arg(row.first->objectName(),
-                          row.second->objectName())
+                     .arg(field->objectName(), button->objectName())
                      .arg(gap)));
-        // The pair must not reach the far half of the page.
-        QVERIFY2(row.second->x() + row.second->width()
-                 < area->widget()->width() / 2,
+        // The pair must stay in the leading half of the page, with
+        // some slack for the semantic group boxes' inner margins.
+        QVERIFY2(buttonX + button->width()
+                 < page->width() * 3 / 5,
                  qPrintable(QStringLiteral(
                      "%1 ends at %2 of %3 — hugging the page edge")
-                     .arg(row.second->objectName())
-                     .arg(row.second->x() + row.second->width())
-                     .arg(area->widget()->width())));
-    }
+                     .arg(button->objectName())
+                     .arg(buttonX + button->width())
+                     .arg(page->width())));
+    };
+    checkRow(dialog.standardLabel, dialog.standardFontButton, area);
+    checkRow(dialog.fixedLabel, dialog.fixedFontButton, area);
 
     // The page's combos stay content-sized too — same defect class.
     for (QComboBox *combo : {dialog.iconThemeCombo}) {
@@ -5217,6 +5226,19 @@ void tst_SettingsDialog::appearanceFieldBounds()
     for (QLabel *field : fields)
         QVERIFY(field->width() <= 300);
     QCOMPARE(area->horizontalScrollBar()->maximum(), 0);
+
+    // Preferred web languages live on General; measure that row while
+    // its page is the visible one instead of relying on stale hidden
+    // page geometry.
+    dialog.resize(1500, 900);
+    dialog.tabWidget->setCurrentIndex(int(SettingsDialog::GeneralPage));
+    qApp->processEvents();
+    QScrollArea *generalArea = qobject_cast<QScrollArea *>(
+        dialog.tabWidget->currentWidget());
+    QVERIFY(generalArea);
+    QVERIFY(generalArea->widget());
+    checkRow(dialog.acceptLanguagesLabel, dialog.languageButton,
+             generalArea);
 
     dialog.close();
     settings.remove(QLatin1String("network/acceptLanguages"));
