@@ -85,7 +85,7 @@ struct EngineRow {
 /// The feature set the MB04 spec names as the minimum — the
 /// schema test asserts every engine reports every one of these.
 #[cfg(test)]
-const REQUIRED_FEATURES: [&str; 15] = [
+const REQUIRED_FEATURES: [&str; 17] = [
     "devtools",
     "pdf_viewer",
     "extensions_mv2",
@@ -101,6 +101,8 @@ const REQUIRED_FEATURES: [&str; 15] = [
     "opensearch",
     "site_permissions",
     "autofill",
+    "fingerprint_protection",
+    "webrtc_ip_protection",
 ];
 
 const QTWEBENGINE_FEATURES: &[Feature] = &[
@@ -138,6 +140,12 @@ const QTWEBENGINE_FEATURES: &[Feature] = &[
       decisions"),
     ("autofill", State::Supported,
      "the arktosAutofill QWebChannel bridge"),
+    ("fingerprint_protection", State::Supported,
+     "main-world DocumentCreation injection of the SAFE06 canvas/WebGL \
+      and navigator normalization countermeasures"),
+    ("webrtc_ip_protection", State::Supported,
+     "WebRTCPublicInterfacesOnly plus Chromium's \
+      disable_non_proxied_udp IP-handling policy"),
     // Engine primitives — the Engine::Capabilities bits verbatim.
     ("request_interception", State::Supported,
      "live per-request policy consult gates traffic"),
@@ -191,6 +199,11 @@ const SERVO_FEATURES: &[Feature] = &[
      "no permission-request surface"),
     ("autofill", State::Unsupported,
      "the arktosAutofill bridge is QWebChannel-bound"),
+    ("fingerprint_protection", State::Unsupported,
+     "the resolved shim exposes no script-injection API, so the \
+      countermeasure cannot reach page prototypes"),
+    ("webrtc_ip_protection", State::Unsupported,
+     "the shim exposes no WebRTC embedder policy or profile setting"),
     // Engine primitives.
     ("request_interception", State::Partial,
      "runtime-conditional: true only when the resolved servo-embed \
@@ -343,6 +356,14 @@ mod tests {
         assert_eq!(servo["features"]["devtools"]["state"], "unsupported");
         assert_eq!(servo["features"]["downloads"]["state"], "unsupported");
         assert_eq!(servo["features"]["extensions_mv3"]["state"], "unsupported");
+        assert_eq!(
+            servo["features"]["fingerprint_protection"]["state"],
+            "unsupported"
+        );
+        assert_eq!(
+            servo["features"]["webrtc_ip_protection"]["state"],
+            "unsupported"
+        );
     }
 
     #[test]

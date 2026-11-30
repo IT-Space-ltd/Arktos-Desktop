@@ -33,8 +33,10 @@
 // --privacy-smoke and --referer-smoke modes.
 
 #include <QtTest/QtTest>
+#include <QtCore/QScopeGuard>
 #include "profilesettings.h"
 #include <qtest_arktos.h>
+#include <fakeengine.h>
 
 #include <acceptlanguagedialog.h>
 #include <adblocknetwork.h>
@@ -60,6 +62,8 @@
 #include <qwebenginecookiestore.h>
 #include <qwebengineloadinginfo.h>
 #include <qwebengineprofile.h>
+#include <qwebenginescript.h>
+#include <qwebenginescriptcollection.h>
 #include <qwebenginesettings.h>
 #include <qwebengineurlrequestinfo.h>
 
@@ -97,6 +101,7 @@ private slots:
     void blockScriptSafer_data();
     void blockScriptSafer();
     void securityLevelAttributes();
+    void securityLevelComposition();
 
     void resourceBlockToggles();
     void webSocketBlockDecision();
@@ -757,6 +762,116 @@ void tst_Privacy::securityLevelAttributes()
     BrowserProfile::applySettings(&profile);
     QVERIFY(engineSettings->testAttribute(QWebEngineSettings::JavascriptEnabled));
     QVERIFY(!engineSettings->testAttribute(QWebEngineSettings::PlaybackRequiresUserGesture));
+}
+
+void tst_Privacy::securityLevelComposition()
+{
+    // Tier composition is manual OR tier, never a rewrite of the
+    // stored manual value: explicit opt-outs lose to Safer/Safest
+    // while the tier is up and reappear when it comes back down.
+    QWebEngineProfile profile;
+    QWebEngineSettings *engineSettings = profile.settings();
+    ProfileSettings settings;
+    const QLatin1String fingerprintKey("privacy/fingerprintProtection");
+    const QLatin1String fingerprintMigrationKey("privacy/fingerprintMigrationV1");
+    const QLatin1String webrtcKey("privacy/webrtcIpProtection");
+    const QVariant savedFingerprint = settings.value(fingerprintKey);
+    const QVariant savedFingerprintMigration = settings.value(fingerprintMigrationKey);
+    const QVariant savedWebrtc = settings.value(webrtcKey);
+    const auto restore = qScopeGuard([&settings, fingerprintKey,
+                                      fingerprintMigrationKey, webrtcKey,
+                                      savedFingerprint, savedFingerprintMigration,
+                                      savedWebrtc]() {
+        restoreSetting(settings, fingerprintKey, savedFingerprint);
+        restoreSetting(settings, fingerprintMigrationKey,
+                       savedFingerprintMigration);
+        restoreSetting(settings, webrtcKey, savedWebrtc);
+        setSecurityLevel(PrivacyRequestInterceptor::Standard);
+    });
+
+    const auto hasFingerprintScript = [&profile]() {
+        const QList<QWebEngineScript> scripts = profile.scripts()->toList();
+        for (const QWebEngineScript &script : scripts) {
+            if (script.name() == QLatin1String("arktos:fingerprint"))
+                return true;
+        }
+        return false;
+    };
+    FakeEngineProfile foreignWebengine;
+    FakeEngineProfile foreignServo;
+    const auto foreignHasFingerprint = [](FakeEngineProfile *engineProfile) {
+        for (const Engine::Script &script : engineProfile->scripts()) {
+            if (script.name == QLatin1String("arktos:fingerprint"))
+                return true;
+        }
+        return false;
+    };
+    const auto installForeign = [&settings, &foreignWebengine, &foreignServo]() {
+        FingerprintProtector::instance()->installOnEngineProfile(
+            &foreignWebengine, QStringLiteral("webengine"),
+            settings.profileId());
+        FingerprintProtector::instance()->installOnEngineProfile(
+            &foreignServo, QStringLiteral("servo"), settings.profileId());
+    };
+
+    settings.setValue(fingerprintMigrationKey, true);
+    settings.setValue(fingerprintKey, false);
+    settings.setValue(webrtcKey, false);
+    setSecurityLevel(PrivacyRequestInterceptor::Standard);
+    BrowserProfile::applySettings(&profile);
+    installForeign();
+    QVERIFY(!hasFingerprintScript());
+    QVERIFY(!foreignHasFingerprint(&foreignWebengine));
+    QVERIFY(!foreignHasFingerprint(&foreignServo));
+    QVERIFY(!engineSettings->testAttribute(
+                QWebEngineSettings::WebRTCPublicInterfacesOnly));
+    QVERIFY(!PrivacyRequestInterceptor::fingerprintProtectionEffective(
+                ProfileSettings().profileId()));
+    QVERIFY(!PrivacyRequestInterceptor::webRtcIpProtectionEffective(
+                ProfileSettings().profileId()));
+
+    setSecurityLevel(PrivacyRequestInterceptor::Safer);
+    BrowserProfile::applySettings(&profile);
+    installForeign();
+    QVERIFY(hasFingerprintScript());
+#ifdef ARKTOS_RUSTCORE
+    // The rustcore caps row is what lets the engine-neutral install
+    // land on an injection-capable backend; Servo's unsupported row
+    // keeps its profile empty even under the same tier.
+    QVERIFY(foreignHasFingerprint(&foreignWebengine));
+#else
+    // Without the caps registry the foreign-engine path stays
+    // conservative — unknown injection support is never armed.
+    QVERIFY(!foreignHasFingerprint(&foreignWebengine));
+#endif
+    QVERIFY(!foreignHasFingerprint(&foreignServo));
+    QVERIFY(!engineSettings->testAttribute(
+                QWebEngineSettings::WebRTCPublicInterfacesOnly));
+    QVERIFY(PrivacyRequestInterceptor::fingerprintProtectionEffective(
+                ProfileSettings().profileId()));
+    QVERIFY(!PrivacyRequestInterceptor::webRtcIpProtectionEffective(
+                ProfileSettings().profileId()));
+
+    setSecurityLevel(PrivacyRequestInterceptor::Safest);
+    BrowserProfile::applySettings(&profile);
+    QVERIFY(hasFingerprintScript());
+    QVERIFY(engineSettings->testAttribute(
+                QWebEngineSettings::WebRTCPublicInterfacesOnly));
+    QVERIFY(PrivacyRequestInterceptor::webRtcIpProtectionEffective(
+                ProfileSettings().profileId()));
+
+    // Back at Standard the untouched manual opt-outs become the
+    // effective posture again — no pre-tier snapshot key is needed.
+    setSecurityLevel(PrivacyRequestInterceptor::Standard);
+    BrowserProfile::applySettings(&profile);
+    installForeign();
+    QVERIFY(!hasFingerprintScript());
+    QVERIFY(!foreignHasFingerprint(&foreignWebengine));
+    QVERIFY(!foreignHasFingerprint(&foreignServo));
+    QVERIFY(!engineSettings->testAttribute(
+                QWebEngineSettings::WebRTCPublicInterfacesOnly));
+    QCOMPARE(settings.value(fingerprintKey).toBool(), false);
+    QCOMPARE(settings.value(webrtcKey).toBool(), false);
 }
 
 // POL03: the "Render pages in dark mode" toggle lands on the
@@ -1534,6 +1649,25 @@ void tst_Privacy::chromiumFlags()
         "--force-webrtc-ip-handling-policy=disable_non_proxied_udp")));
     QVERIFY(!quietFlags.contains(
         QLatin1String("--enable-features=DnsOverHttps")));
+
+    // SECLVL composition: Safest raises the WebRTC floor without
+    // rewriting the manual opt-out, so the process flag comes back
+    // even though privacy/webrtcIpProtection is still false.
+    settings.beginGroup(QLatin1String("privacy"));
+    settings.setValue(QLatin1String("securityLevel"),
+                      int(PrivacyRequestInterceptor::Safest));
+    settings.endGroup();
+    qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--user-flag=1");
+    BrowserProfile::applyChromiumFlags();
+    QVERIFY(QString::fromLocal8Bit(qgetenv("QTWEBENGINE_CHROMIUM_FLAGS"))
+                .contains(QLatin1String(
+                    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp")));
+    QVERIFY(!ProfileSettings().value(
+        QLatin1String("privacy/webrtcIpProtection"), true).toBool());
+    settings.beginGroup(QLatin1String("privacy"));
+    settings.setValue(QLatin1String("securityLevel"),
+                      int(PrivacyRequestInterceptor::Standard));
+    settings.endGroup();
 
     // DOH01 precedence: when the mode key exists it decides — "off"
     // wins over a stale legacy bool, and the custom modes arm the

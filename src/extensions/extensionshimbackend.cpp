@@ -6102,10 +6102,12 @@ QJsonObject ExtensionShimBackend::invokeSystem(
 //       key — Chrome's prediction-off kills every speculative
 //       resolution — while setting true leaves DNS prefetch off:
 //       TELEM02 keeps it opt-in)
-//   network.webRTCIPHandlingPolicy      <-> privacy/webrtcIpProtection
+//   network.webRTCIPHandlingPolicy      <-> effective WebRTC IP protection
 //       ("default" -> off, "disable_non_proxied_udp" -> on — the
 //       two values the bool+process-flag pair can honestly express;
-//       Chrome's two intermediate policies stay typed unsupported)
+//       Safest raises the privacy/webrtcIpProtection floor without
+//       rewriting the manual key, and Chrome's two intermediate
+//       policies stay typed unsupported)
 //   services.passwordSavingEnabled      <-> autofill/passwordForms
 //   services.searchSuggestEnabled       <-> openSearch/suggestInAddressField
 //       (through OpenSearchManager so the toolbar's suggestion
@@ -6260,8 +6262,7 @@ static QVariant privacyMemberValue(PrivacyMember id)
         return !ProfileSettings(profileId).value(
             QLatin1String("privacy/blockPrefetch"), true).toBool();
     case PrivacyMember::WebRTCIPHandlingPolicy:
-        return ProfileSettings(profileId).value(
-            QLatin1String("privacy/webrtcIpProtection"), true).toBool()
+        return PrivacyRequestInterceptor::webRtcIpProtectionEffective(profileId)
             ? QStringLiteral("disable_non_proxied_udp")
             : QStringLiteral("default");
     case PrivacyMember::PasswordSavingEnabled:

@@ -126,6 +126,8 @@ QString EngineCaps::capabilitySummary(const QString &engineId)
         { "autofill",          QT_TR_NOOP("autofill") },
         { "pdf_viewer",        QT_TR_NOOP("PDF viewing") },
         { "site_permissions",  QT_TR_NOOP("site permissions") },
+        { "fingerprint_protection", QT_TR_NOOP("fingerprint protection") },
+        { "webrtc_ip_protection",  QT_TR_NOOP("WebRTC IP protection") },
         { "sessions",          QT_TR_NOOP("session restore") },
         { "favicons",          QT_TR_NOOP("favicons") },
     };

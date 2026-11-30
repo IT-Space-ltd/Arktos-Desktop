@@ -26,6 +26,7 @@
 #include <qstringlist.h>
 
 class QWebEngineProfile;
+namespace Engine { class Profile; }
 
 // SAFE06: anti-fingerprinting script injection.
 //
@@ -78,8 +79,18 @@ public:
     static void migrateToDefaultOn();
 
     // True when the feature is active for pages on this profile:
-    // the toggle, or unconditionally on the tor profile.
+    // the effective toggle (manual floor OR security tier), or
+    // unconditionally on the tor profile.
     bool isActiveForProfile(QWebEngineProfile *profile) const;
+
+    // Engine-neutral install path for foreign-backend profiles.  The
+    // caps registry decides whether the engine can honestly receive a
+    // main-world DocumentCreation script; unsupported engines (Servo)
+    // degrade to no injection rather than carrying a dead collection
+    // entry that pretends protection exists.
+    void installOnEngineProfile(Engine::Profile *profile,
+                                const QString &engineId,
+                                const QString &profileId);
 
     // Per-site exemption lookup (session + persistent, suffix match —
     // an exemption on "example.com" covers "www.example.com").

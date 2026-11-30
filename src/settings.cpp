@@ -576,6 +576,8 @@ SettingsDialog::SettingsDialog(QWidget *parent)
             renderEngineCombo->setItemData(row, tip, Qt::ToolTipRole);
     }
     renderEngineGroup->setVisible(EngineRegistry::backends().count() >= 2);
+    connect(renderEngineCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, [this](int) { updateSecurityLevelHint(); });
 
     // SIDE02: the Panels checklist mirrors SidebarPanel's registered
     // sections — a panel added through registerPanel() shows up here
@@ -3839,36 +3841,77 @@ void SettingsDialog::clearPermissions()
     popups->clearAllowedHosts();
 }
 
-// SECLVL: explains the selected tier and greys the Enable Javascript
-// checkbox while Safest is picked — the tier overrides it profile-wide
-// (the stored value itself is preserved for when the tier comes back
-// down).
+// SECLVL: explains the selected tier and greys the manual controls a
+// tier currently overrides — Safest takes Javascript and WebRTC,
+// Safer/Safest take fingerprinting.  The stored values themselves are
+// preserved: tiers raise the protection floor, they never rewrite the
+// user's manual setting.
 void SettingsDialog::updateSecurityLevelHint()
 {
+    const int level = securityLevelCombo->currentIndex();
     QString hint;
-    switch (securityLevelCombo->currentIndex()) {
+    switch (level) {
     default:
     case PrivacyRequestInterceptor::Standard:
         hint = tr("Standard: JavaScript runs everywhere and sites may "
-                  "autoplay media. This is the default browser behavior.");
+                  "autoplay media. Your fingerprint and WebRTC choices "
+                  "apply exactly as configured.");
         break;
     case PrivacyRequestInterceptor::Safer:
         hint = tr("Safer: pages loaded over plain HTTP cannot load "
-                  "external JavaScript (scripts, workers) and media "
-                  "only plays after a click. Scripts inlined into the "
-                  "page itself can still run; pages on this machine "
-                  "(localhost) are exempt.");
+                  "external JavaScript (scripts, workers), media only "
+                  "plays after a click, and fingerprint spoofing is on "
+                  "even if its checkbox is off. Scripts inlined into "
+                  "the page itself can still run; pages on this machine "
+                  "(localhost) are exempt. Your checkbox choices are "
+                  "kept and apply again if you return to Standard.");
         break;
     case PrivacyRequestInterceptor::Safest:
-        hint = tr("Safest: JavaScript is disabled on every site and "
-                  "media only plays after a click. Many websites will "
-                  "break. \"Enable Javascript\" above is ignored while "
-                  "this level is selected.");
+        hint = tr("Safest: JavaScript is disabled on every site, media "
+                  "only plays after a click, fingerprint spoofing is "
+                  "on, and WebRTC uses the strictest IP protection even "
+                  "if its checkbox is off. Many websites will break. "
+                  "\"Enable Javascript\" is ignored while this level is "
+                  "selected; the strictest process-wide WebRTC policy "
+                  "is fully applied after a browser restart.");
         break;
     }
+
+    // MS05/SECLVL: the tier is browser policy, but each mechanism is
+    // still engine-bound.  Ask the caps registry for the default
+    // engine instead of assuming every tab is Chromium — Servo grades
+    // script injection and WebRTC control unsupported, and the user
+    // must see that degradation rather than a promise the tab cannot
+    // keep.
+    QString engineId = renderEngineCombo->currentData().toString();
+    if (engineId.isEmpty())
+        engineId = EngineRegistry::defaultBackendId();
+    QStringList missing;
+    if (level >= int(PrivacyRequestInterceptor::Safer)
+        && !EngineCaps::featureUsable(engineId,
+                QStringLiteral("fingerprint_protection"),
+                engineId == QLatin1String("webengine")))
+        missing << tr("fingerprint spoofing");
+    if (level >= int(PrivacyRequestInterceptor::Safest)
+        && !EngineCaps::featureUsable(engineId,
+                QStringLiteral("webrtc_ip_protection"),
+                engineId == QLatin1String("webengine")))
+        missing << tr("WebRTC IP protection");
+    if (!missing.isEmpty()) {
+        Engine::Backend *backend = EngineRegistry::backendForId(engineId);
+        const QString engineName = backend ? backend->displayName() : engineId;
+        hint += QLatin1Char(' ') + tr("%1 cannot apply %2; Chromium "
+                "tabs still receive those protections.")
+            .arg(engineName, missing.join(tr(" and ")));
+    }
+
     securityLevelHint->setText(hint);
     enableJavascript->setEnabled(
-        securityLevelCombo->currentIndex() != PrivacyRequestInterceptor::Safest);
+        level != PrivacyRequestInterceptor::Safest);
+    fingerprintProtection->setEnabled(
+        level < PrivacyRequestInterceptor::Safer);
+    webrtcProtection->setEnabled(
+        level < PrivacyRequestInterceptor::Safest);
 }
 
 // ADB06: the status line reports the engine actually answering

@@ -278,6 +278,8 @@ the C++ bit that certifies it today:
 | `opensearch` | provider install/search URLs | engine-neutral (app-side) ⇒ supported |
 | `site_permissions` | §7 surfacing path | WebEngine full / Servo none |
 | `autofill` | autofill.js DOM fill + capture bridge | none on Servo |
+| `fingerprint_protection` | main-world DocumentCreation injection of the SAFE06 countermeasures | `scriptInjection` |
+| `webrtc_ip_protection` | embedder-controlled WebRTC IP handling (Chromium attribute + process policy) | no neutral adapter surface yet — Chromium-only |
 
 Until MB04 lands, chrome keeps reading `Backend::capabilities()`
 directly — MS05/MS06 are gated on `needs:task:MB04` for exactly this

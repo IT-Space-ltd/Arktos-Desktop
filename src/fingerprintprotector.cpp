@@ -23,6 +23,9 @@
 #include "browserapplication.h"
 #include "browserprofile.h"
 #include "containermanager.h"
+#include "enginecaps.h"
+#include "engineinterface.h"
+#include "privacyrequestinterceptor.h"
 
 #include <qapplication.h>
 #include <qfile.h>
@@ -83,8 +86,29 @@ void FingerprintProtector::migrateToDefaultOn()
 bool FingerprintProtector::isActiveForProfile(
         QWebEngineProfile *profile) const
 {
-    return isEnabled()
+    return PrivacyRequestInterceptor::fingerprintProtectionEffective(
+            BrowserProfile::profileIdFor(profile))
         || (profile && profile == BrowserProfile::torProfileIfCreated());
+}
+
+void FingerprintProtector::installOnEngineProfile(
+        Engine::Profile *profile, const QString &engineId,
+        const QString &profileId)
+{
+    if (!profile)
+        return;
+    const QString name = QLatin1String("arktos:fingerprint");
+    profile->removeScript(name);
+    if (!EngineCaps::featureUsable(engineId,
+            QStringLiteral("fingerprint_protection"), false)
+        || !PrivacyRequestInterceptor::fingerprintProtectionEffective(profileId))
+        return;
+    const QString source = scriptSource();
+    if (source.isEmpty())
+        return;
+    profile->insertScript(Engine::Script{
+        name, source, Engine::InjectionPoint::DocumentCreation,
+        0 /* main world */, true });
 }
 
 QString FingerprintProtector::normalizeHost(QString host)

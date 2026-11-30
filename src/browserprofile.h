@@ -194,8 +194,9 @@ void installReferrerPolicy(QWebEngineProfile *profile);
 
 // SAFE06: (re)installs the named "arktos:fingerprint" injection script
 // — canvas readout noise, generic WebGL identity and normalized
-// navigator device hints — when privacy/fingerprintProtection is on,
-// unconditionally on the tor profile; removes it otherwise.  The
+// navigator device hints — when the manual privacy/fingerprintProtection
+// floor or a Safer+ security tier calls for it, unconditionally on the
+// tor profile; removes it otherwise.  The
 // per-site exemption list and the session noise seed are baked into
 // the source by FingerprintProtector::scriptSource.  applySettings()
 // calls it; FingerprintProtector::reinstallOnProfiles re-pushes it
@@ -289,7 +290,8 @@ bool addClientCertificateFile(QWebEngineProfile *profile,
 // the first page spawns the process — main() calls it right after the
 // application object exists (profiles are created in its ctor but the
 // engine process only starts on the first page).
-//   privacy/webrtcIpProtection (default on) ->
+//   effective WebRTC IP protection (manual privacy/webrtcIpProtection,
+//     default on, OR the Safest tier floor) ->
 //     --force-webrtc-ip-handling-policy=disable_non_proxied_udp
 //     WebRTC then only ever runs through the configured proxy — no
 //     local, LAN or real WAN address can leak via ICE candidates.

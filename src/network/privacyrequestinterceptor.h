@@ -256,6 +256,14 @@ public:
     // Safest: the engine-side JavascriptEnabled-off is stronger, but
     // the rule still holds when a page-level JS override ever lands.
     static int securityLevel();
+    // SECLVL composition helpers.  The tier is a floor, not a rewrite
+    // of the manual toggles: effective protection is manual-setting OR
+    // tier-requirement, so dropping back to Standard naturally restores
+    // whatever the user had stored.  profileId follows the same invalid
+    // -> active-persona rule as gpcSignalEnabledForProfile().
+    static int storedSecurityLevel(const QString &profileId);
+    static bool fingerprintProtectionEffective(const QString &profileId);
+    static bool webRtcIpProtectionEffective(const QString &profileId);
     static bool shouldBlockScript(const QUrl &firstPartyUrl,
             QWebEngineUrlRequestInfo::ResourceType type);
 

@@ -3134,21 +3134,37 @@ void tst_SettingsDialog::permissionsPage()
 }
 
 // COV05: the privacy tier combo drives updateSecurityLevelHint() —
-// each tier rewrites the hint text and only Safest greys the global
-// JavaScript checkbox.
+// each tier rewrites the hint text and greys the manual controls its
+// floor currently overrides.
 void tst_SettingsDialog::securityLevelHint()
 {
     SettingsDialog dialog;
-    QVERIFY(dialog.securityLevelCombo->count() >= 2);
-    const bool javascriptEnabledAtStart =
-        dialog.enableJavascript->isEnabled();
+    QCOMPARE(dialog.securityLevelCombo->count(), 3);
     for (int i = 0; i < dialog.securityLevelCombo->count(); ++i) {
         dialog.securityLevelCombo->setCurrentIndex(i);
         QVERIFY(!dialog.securityLevelHint->text().isEmpty());
     }
-    // The widget returns to a non-Safest state usable by later tests.
-    dialog.securityLevelCombo->setCurrentIndex(0);
-    Q_UNUSED(javascriptEnabledAtStart);
+
+    // SECLVL: tier-overridden manual controls grey out while the hint
+    // names the raised floor; Standard hands every manual toggle back.
+    dialog.securityLevelCombo->setCurrentIndex(1);   // Safer
+    QVERIFY(dialog.securityLevelHint->text().contains(
+                QLatin1String("fingerprint")));
+    QVERIFY(dialog.enableJavascript->isEnabled());
+    QVERIFY(!dialog.fingerprintProtection->isEnabled());
+    QVERIFY(dialog.webrtcProtection->isEnabled());
+
+    dialog.securityLevelCombo->setCurrentIndex(2);   // Safest
+    QVERIFY(dialog.securityLevelHint->text().contains(
+                QLatin1String("WebRTC")));
+    QVERIFY(!dialog.enableJavascript->isEnabled());
+    QVERIFY(!dialog.fingerprintProtection->isEnabled());
+    QVERIFY(!dialog.webrtcProtection->isEnabled());
+
+    dialog.securityLevelCombo->setCurrentIndex(0);   // Standard
+    QVERIFY(dialog.enableJavascript->isEnabled());
+    QVERIFY(dialog.fingerprintProtection->isEnabled());
+    QVERIFY(dialog.webrtcProtection->isEnabled());
 }
 
 // EXT01/EXT03: the Extensions page over a real session-loaded

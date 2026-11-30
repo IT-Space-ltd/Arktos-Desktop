@@ -1119,6 +1119,22 @@ int seclvlSmoke(BrowserApplication &application, WebView *view, QWebEngineProfil
         PrivacyRequestInterceptor::loadSettings();
         BrowserProfile::applySettings(profile);
     };
+    const auto hasFingerprintScript = [profile]() {
+        const QList<QWebEngineScript> scripts = profile->scripts()->toList();
+        for (const QWebEngineScript &script : scripts) {
+            if (script.name() == QLatin1String("arktos:fingerprint"))
+                return true;
+        }
+        return false;
+    };
+    // Tier composition is only visible against explicit manual
+    // opt-outs — the isolated smoke store starts at the default-on
+    // posture otherwise.  The keys are never rewritten by tier changes;
+    // the effective posture is what these phases inspect.
+    ProfileSettings manual;
+    manual.setValue(QLatin1String("privacy/fingerprintMigrationV1"), true);
+    manual.setValue(QLatin1String("privacy/fingerprintProtection"), false);
+    manual.setValue(QLatin1String("privacy/webrtcIpProtection"), false);
 
     auto phase = std::make_shared<int>(0);
     auto loaded = std::make_shared<bool>(false);
@@ -1135,7 +1151,7 @@ int seclvlSmoke(BrowserApplication &application, WebView *view, QWebEngineProfil
     QObject::connect(poll, &QTimer::timeout, &application,
                      [&application, view, poll, profile, phase,
                       loaded, settle, ticks, wantPath, observed,
-                      applyLevel, lan, port]() {
+                      applyLevel, hasFingerprintScript, lan, port]() {
         auto finish = [&](bool ok, const QString &why) {
             PrivacyRequestInterceptor::loadSettings();
             BrowserProfile::applySettings(profile);
@@ -1156,6 +1172,15 @@ int seclvlSmoke(BrowserApplication &application, WebView *view, QWebEngineProfil
                 return;
             if (!observed->contains(QLatin1String("/s.js"))) {
                 finish(false, QStringLiteral("standard: /s.js not fetched"));
+                return;
+            }
+            if (hasFingerprintScript()) {
+                finish(false, QStringLiteral("standard: fingerprint floor raised"));
+                return;
+            }
+            if (engineSettings->testAttribute(
+                    QWebEngineSettings::WebRTCPublicInterfacesOnly)) {
+                finish(false, QStringLiteral("standard: WebRTC floor raised"));
                 return;
             }
             *phase = 1;
@@ -1180,6 +1205,15 @@ int seclvlSmoke(BrowserApplication &application, WebView *view, QWebEngineProfil
                 finish(false, QStringLiteral("safer: autoplay not gated"));
                 return;
             }
+            if (!hasFingerprintScript()) {
+                finish(false, QStringLiteral("safer: fingerprint not raised"));
+                return;
+            }
+            if (engineSettings->testAttribute(
+                    QWebEngineSettings::WebRTCPublicInterfacesOnly)) {
+                finish(false, QStringLiteral("safer: WebRTC raised early"));
+                return;
+            }
             *phase = 2;
             *loaded = false;
             *settle = 0;
@@ -1196,6 +1230,15 @@ int seclvlSmoke(BrowserApplication &application, WebView *view, QWebEngineProfil
             if (engineSettings->testAttribute(
                     QWebEngineSettings::JavascriptEnabled)) {
                 finish(false, QStringLiteral("safest: JS still on"));
+                return;
+            }
+            if (!hasFingerprintScript()) {
+                finish(false, QStringLiteral("safest: fingerprint not raised"));
+                return;
+            }
+            if (!engineSettings->testAttribute(
+                    QWebEngineSettings::WebRTCPublicInterfacesOnly)) {
+                finish(false, QStringLiteral("safest: WebRTC not raised"));
                 return;
             }
             view->loadUrl(QStringLiteral("http://127.0.0.1:%1/inline")
@@ -1223,6 +1266,15 @@ int seclvlSmoke(BrowserApplication &application, WebView *view, QWebEngineProfil
             if (!engineSettings->testAttribute(
                     QWebEngineSettings::JavascriptEnabled)) {
                 finish(false, QStringLiteral("restore: JS still off"));
+                return;
+            }
+            if (hasFingerprintScript()) {
+                finish(false, QStringLiteral("restore: fingerprint still raised"));
+                return;
+            }
+            if (engineSettings->testAttribute(
+                    QWebEngineSettings::WebRTCPublicInterfacesOnly)) {
+                finish(false, QStringLiteral("restore: WebRTC still raised"));
                 return;
             }
             finish(true, QStringLiteral(

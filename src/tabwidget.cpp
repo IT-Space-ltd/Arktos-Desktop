@@ -81,6 +81,7 @@
 #include "engineinterface.h"
 #include "engineregistry.h"
 #include "enginetab.h"
+#include "fingerprintprotector.h"
 #include "history.h"
 #include "historycompleter.h"
 #include "historymanager.h"
@@ -1315,6 +1316,15 @@ EngineTab *TabWidget::addEngineTab(Engine::Backend *backend, bool makeCurrent)
     // their interceptor path (setRequestPolicy would replace it).
     if (profile && backend->id() == QLatin1String("servo"))
         AdBlockManager::instanceFor(personaId)->installOnProfile(profile);
+    // SAFE06/SECLVL: the engine-neutral fingerprint install consults
+    // the same manual-or-tier effective setting as Chromium.  Caps
+    // decide whether it can honestly land — Servo grades the required
+    // injection surface unsupported and is skipped rather than armed
+    // in name only.
+    if (profile) {
+        FingerprintProtector::instance()->installOnEngineProfile(
+            profile, backend->id(), personaId);
+    }
     // A backend that streams its own transfers (the engine-side
     // DownloadRequest path) needs the same DownloadManager binding
     // prepareProfile gives Chromium profiles — with no consumer the

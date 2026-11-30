@@ -1926,7 +1926,7 @@
             <item>
              <widget class="QComboBox" name="securityLevelCombo">
               <property name="toolTip">
-               <string>Standard is the default browser behavior. Safer keeps JavaScript off pages loaded over plain HTTP and makes media click-to-play. Safest disables JavaScript everywhere.</string>
+               <string>Standard is the default browser behavior. Safer keeps external JavaScript off pages loaded over plain HTTP, makes media click-to-play, and turns on fingerprint spoofing. Safest additionally disables JavaScript everywhere and uses the strictest WebRTC IP protection. Manual checkbox choices are preserved when the tier changes.</string>
               </property>
               <item>
                <property name="text">
@@ -1963,7 +1963,7 @@
           <item>
            <widget class="QLabel" name="securityLevelHint">
             <property name="text">
-             <string>Standard: JavaScript runs everywhere and sites may autoplay media. This is the default browser behavior.</string>
+             <string>Standard: JavaScript runs everywhere and sites may autoplay media. Your fingerprint and WebRTC choices apply exactly as configured.</string>
             </property>
             <property name="wordWrap">
              <bool>true</bool>

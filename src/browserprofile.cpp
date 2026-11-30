@@ -30,6 +30,7 @@
 #include "containermanager.h"
 #include "cookiejar.h"
 #include "downloadmanager.h"
+#include "enginecaps.h"
 #include "extensionmanager.h"
 #include "fingerprintprotector.h"
 #include "historymanager.h"
@@ -661,12 +662,21 @@ void installFingerprintProtection(QWebEngineProfile *profile)
             scripts->remove(script);
     }
 
-    // On by default since PRIV06 via the privacy toggle; the tor
-    // profile gets the countermeasures unconditionally — fingerprint
+    // On by default since PRIV06 via the privacy toggle; Safer and
+    // Safest raise that floor even when the user explicitly opted out
+    // (the stored toggle itself is left untouched).  The tor profile
+    // gets the countermeasures unconditionally — fingerprint
     // resistance is the point of that window, and every tor window
-    // should look alike.
+    // should look alike.  The caps row is the engine-honesty gate:
+    // QtWebEngine grades the injection surface supported, while an
+    // engine without one (Servo) degrades by never installing it.
+    if (!EngineCaps::featureUsable(QStringLiteral("webengine"),
+            QStringLiteral("fingerprint_protection"), true))
+        return;
     FingerprintProtector *protector = FingerprintProtector::instance();
-    if (!protector->isEnabled() && profile != s_torProfile)
+    if (!PrivacyRequestInterceptor::fingerprintProtectionEffective(
+            profileIdFor(profile))
+        && profile != s_torProfile)
         return;
 
     const QString source = protector->scriptSource();
@@ -853,10 +863,18 @@ void applySettings(QWebEngineProfile *profile)
     engineSettings->setAttribute(QWebEngineSettings::AllowRunningInsecureContent, false);
     engineSettings->setAttribute(QWebEngineSettings::AllowGeolocationOnInsecureOrigins, false);
     // PRIV01: the WebRTC leak protection is a user toggle (default
-    // on); applyChromiumFlags() couples the same setting to the
-    // stronger Chromium IP-handling policy at process level.
+    // on), with Safest raising the floor even over an explicit opt-out;
+    // applyChromiumFlags() couples the same effective setting to the
+    // stronger Chromium IP-handling policy at process level.  The caps
+    // row keeps the mechanism honest per engine — QtWebEngine owns this
+    // attribute, Servo has no WebRTC embedder control surface.
+    const bool webRtcProtection = EngineCaps::featureUsable(
+        QStringLiteral("webengine"), QStringLiteral("webrtc_ip_protection"),
+        true)
+        && PrivacyRequestInterceptor::webRtcIpProtectionEffective(
+            profileIdFor(profile));
     engineSettings->setAttribute(QWebEngineSettings::WebRTCPublicInterfacesOnly,
-        rootSettings.value(QLatin1String("privacy/webrtcIpProtection"), true).toBool());
+        webRtcProtection);
 
     // PING01: <a ping> auditing rides the same privacy/blockPings
     // toggle as the interceptor's sendBeacon/CSP-report drop — with
@@ -1234,7 +1252,8 @@ void applyChromiumFlags()
     ProfileSettings settings;
     settings.beginGroup(QLatin1String("privacy"));
     const bool webrtcProtection =
-        settings.value(QLatin1String("webrtcIpProtection"), true).toBool();
+        PrivacyRequestInterceptor::webRtcIpProtectionEffective(
+            settings.profileId());
     const bool strictTlsCiphers =
         settings.value(QLatin1String("tlsStrictCiphers"), true).toBool();
     settings.endGroup();

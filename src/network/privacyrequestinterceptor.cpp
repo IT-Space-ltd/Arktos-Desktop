@@ -583,6 +583,36 @@ int PrivacyRequestInterceptor::securityLevel()
     return NavigationPolicy::securityLevel();
 }
 
+int PrivacyRequestInterceptor::storedSecurityLevel(const QString &profileId)
+{
+    const QString pid = BrowserPaths::isProfileId(profileId)
+        ? profileId : BrowserPaths::activeProfileId();
+    return qBound(int(Standard),
+        ProfileSettings(pid).value(
+            QLatin1String("privacy/securityLevel"), int(Standard)).toInt(),
+        int(Safest));
+}
+
+bool PrivacyRequestInterceptor::fingerprintProtectionEffective(
+        const QString &profileId)
+{
+    const QString pid = BrowserPaths::isProfileId(profileId)
+        ? profileId : BrowserPaths::activeProfileId();
+    const bool manual = ProfileSettings(pid).value(
+        QLatin1String("privacy/fingerprintProtection"), true).toBool();
+    return manual || storedSecurityLevel(pid) >= int(Safer);
+}
+
+bool PrivacyRequestInterceptor::webRtcIpProtectionEffective(
+        const QString &profileId)
+{
+    const QString pid = BrowserPaths::isProfileId(profileId)
+        ? profileId : BrowserPaths::activeProfileId();
+    const bool manual = ProfileSettings(pid).value(
+        QLatin1String("privacy/webrtcIpProtection"), true).toBool();
+    return manual || storedSecurityLevel(pid) >= int(Safest);
+}
+
 bool PrivacyRequestInterceptor::blockPingsEnabled()
 {
     return NavigationPolicy::blockPingsEnabled();
