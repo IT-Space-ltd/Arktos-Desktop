@@ -359,6 +359,15 @@ jobs:
           echo #include ^<windows.h^> > probe.cpp
           echo int main() { return 0; } >> probe.cpp
           cl /c /EHsc /std:c++17 probe.cpp -o probe.obj && echo PROBE-PASS || echo PROBE-FAIL
+          rem v4: UNSILENCED + shadowing isolation.  -I paths alone
+          rem (no Qt include) — if objidl breaks, something in the Qt
+          rem include tree shadows an SDK/SAL header.
+          echo #include ^<windows.h^> > probe_i.cpp
+          echo int main() { return 0; } >> probe_i.cpp
+          cl /c /EHsc /std:c++17 -I"%QTDIR%\include" -I"%QTDIR%\include\QtCore" -I"%QTDIR%\include\QtWebEngineCore" -I"%QTDIR%\include\QtWebEngineWidgets" -I"%QTDIR%\include\QtWidgets" -I"%QTDIR%\include\QtGui" -I"%QTDIR%\include\QtNetwork" -I"%QTDIR%\include\QtWebChannel" probe_i.cpp -o probe_i.obj 2>&1 | findstr /C:"error" /C:"fatal"
+          cl /c /EHsc /std:c++17 -I"%QTDIR%\include" -I"%QTDIR%\include\QtCore" -I"%QTDIR%\include\QtWebEngineCore" -I"%QTDIR%\include\QtWebEngineWidgets" -I"%QTDIR%\include\QtWidgets" -I"%QTDIR%\include\QtGui" -I"%QTDIR%\include\QtNetwork" -I"%QTDIR%\include\QtWebChannel" probe_i.cpp -o probe_i.obj >nul 2>&1 && echo PROBE-IPATH-PASS || echo PROBE-IPATH-FAIL
+          rem v5: the qt-order probe UNSILENCED — see the real error.
+          cl /c /EHsc /std:c++17 -I"%QTDIR%\include" -I"%QTDIR%\include\QtCore" -I"%QTDIR%\include\QtWebEngineCore" -I"%QTDIR%\include\QtWebEngineWidgets" -I"%QTDIR%\include\QtWidgets" -I"%QTDIR%\include\QtGui" -I"%QTDIR%\include\QtNetwork" -I"%QTDIR%\include\QtWebChannel" probe_q.cpp -o probe_q.obj 2>&1 | findstr /C:"error" /C:"fatal" /C:"objidl"
           rem v3 flag matrix — bare windows.h under each candidate
           rem flag Qt6/cmake injects but qmake did not; the bare TU
           rem compiles objidl.h too, so a failure here reproduces the
