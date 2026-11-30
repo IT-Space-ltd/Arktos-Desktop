@@ -111,7 +111,6 @@ set(SOURCES
     src/locationbar/sitepadlock.cpp
     src/locationbar/sitepanel.cpp
     src/locationbar/siteshield.cpp
-    src/main.cpp
     src/modelmenu.cpp
     src/modeltoolbar.cpp
     src/network/cookiejar/cookiedialog.cpp
@@ -178,7 +177,6 @@ set(SOURCES
     src/sidebarpanel.cpp
     src/sidebarpositionpicker.cpp
     src/sitedecisionstore.cpp
-    src/smoke.cpp
     src/sourcehighlighter.cpp
     src/sourceviewer.cpp
     src/statusbarwidgets.cpp
@@ -236,9 +234,45 @@ set(RESOURCES
     src/useragent/useragents.qrc
 )
 
-qt_add_executable(arktos ${SOURCES} ${RESOURCES})
+# arktoslib: the whole application as a static library — the browser
+# binary and the autotests harness link it, so no test code ever
+# reaches the shipped executable.
+set(UI_FILES
+    src/aboutdialog.ui
+    src/acceptlanguagedialog.ui
+    src/adblock/adblockdialog.ui
+    src/addressdialog.ui
+    src/autofilldialog.ui
+    src/bookmarks/addbookmarkdialog.ui
+    src/bookmarks/bookmarksdialog.ui
+    src/downloaditem.ui
+    src/history/history.ui
+    src/network/cookiejar/cookies.ui
+    src/network/cookiejar/cookiesexceptions.ui
+    src/network/passworddialog.ui
+    src/network/proxy.ui
+    src/opensearch/opensearchdialog.ui
+    src/searchbanner.ui
+    src/settings.ui
+)
 
-target_compile_definitions(arktos PRIVATE
+# uic output must be visible to CONSUMERS too — headers like
+# downloadmanager.h include ui_*.h, and the per-target autogen include
+# dir is private, so generate explicitly into the shared binary dir.
+qt_wrap_ui(UI_HEADERS ${UI_FILES})
+add_library(arktoslib STATIC ${SOURCES} ${UI_FILES} ${UI_HEADERS})
+# bootstrap modules shared by both executables — prelaunch/migrations,
+# the production command line, and the non-browsing utility lanes.
+target_sources(arktoslib PRIVATE
+    src/applock.cpp
+    src/boot/prelaunch.cpp
+    src/boot/cliparser.cpp
+    src/boot/climodes.cpp)
+target_include_directories(arktoslib PUBLIC ${CMAKE_CURRENT_BINARY_DIR})
+
+qt_add_executable(arktos src/main.cpp ${RESOURCES})
+
+target_compile_definitions(arktoslib PUBLIC
     QT_NO_CAST_FROM_ASCII
     QT_NO_CAST_TO_ASCII
     QT_STRICT_ITERATORS
@@ -258,20 +292,20 @@ if(GIT_FOUND AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/.git/HEAD)
     string(REPLACE "\n" ";" GITLOGLIST "${GITLOGS}")
     list(LENGTH GITLOGLIST GITCHANGENUMBER)
     if(GITVERSION)
-        target_compile_definitions(arktos PRIVATE
+        target_compile_definitions(arktoslib PUBLIC
             GITVERSION=\"${GITVERSION}\"
             GITCHANGENUMBER=\"${GITCHANGENUMBER}\")
     endif()
 endif()
 
-target_include_directories(arktos PRIVATE
+target_include_directories(arktoslib PUBLIC
     src src/utils src/adblock src/bookmarks src/bookmarks/xbel
     src/engine src/extensions src/history src/locale src/locationbar
     src/network src/network/cookiejar src/network/cookiejar/networkcookiejar
     src/opensearch src/rustcore/include src/rustdl/include src/sandbox
     src/tor src/useragent tools/htmlToXBel)
 
-target_compile_options(arktos PRIVATE -Wall -Wextra -Wdeprecated
+target_compile_options(arktoslib PRIVATE -Wall -Wextra -Wdeprecated
     -Wdeprecated-declarations)
 
 # ---- servo backend: mirrors engine.pri — compiled only when a ----
@@ -287,9 +321,9 @@ foreach(profile debug release)
     endforeach()
 endforeach()
 if(SERVO_ARTIFACT_FOUND OR ARKTOS_SERVO_FORCE)
-    target_sources(arktos PRIVATE src/engine/servobackend.cpp)
-    target_compile_definitions(arktos PRIVATE ARKTOS_SERVO)
-    target_include_directories(arktos PRIVATE ${SERVO_EMBED_DIR}/include)
+    target_sources(arktoslib PRIVATE src/engine/servobackend.cpp)
+    target_compile_definitions(arktoslib PUBLIC ARKTOS_SERVO)
+    target_include_directories(arktoslib PUBLIC ${SERVO_EMBED_DIR}/include)
 else()
     # AUTOMOC text-scans includes regardless of the ifdefs guarding
     # them, so without this it mocs servobackend.h and the link dies
@@ -319,11 +353,35 @@ if(EXISTS ${RUSTDL_LIB})
     list(APPEND RUST_LIBS ${RUSTDL_LIB})
     list(APPEND RUST_DEFS ARKTOS_RUSTDL)
 endif()
-target_compile_definitions(arktos PRIVATE ${RUST_DEFS})
+target_compile_definitions(arktoslib PUBLIC ${RUST_DEFS})
 
-target_link_libraries(arktos PRIVATE
+target_link_libraries(arktoslib PUBLIC
     ${RUST_LIBS} dl m
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::PrintSupport
     Qt6::WebEngineWidgets Qt6::QuickWidgets Qt6::WebChannel
     Qt6::UiTools Qt6::Core5Compat Qt6::Svg Qt6::DBus
     Qt6::OpenGLWidgets Qt6::Qml Qt6::Positioning)
+
+target_link_libraries(arktos PRIVATE arktoslib)
+
+# ---- autotests harness: all smoke modes live here, never in the ----
+# shipped binary.  harness_main.cpp is the dispatcher; smoke.cpp the
+# harness implementations (migrating out of the app tree per mode).
+qt_add_executable(arktos-smoketests
+    autotests/smoke/harness_main.cpp
+    autotests/smoke/smoke.cpp
+    autotests/smoke/icons.cpp
+    autotests/smoke/profilewipe.cpp
+    autotests/smoke/privacy.cpp
+    autotests/smoke/nav.cpp
+    autotests/smoke/content.cpp
+    autotests/smoke/app.cpp
+    autotests/smoke/ext.cpp
+    autotests/smoke/fingerprint.cpp
+    autotests/smoke/misc.cpp
+    autotests/smoke/net.cpp
+    autotests/smoke/pdf.cpp
+    autotests/smoke/reader.cpp
+    autotests/smoke/tor.cpp
+    ${RESOURCES})
+target_link_libraries(arktos-smoketests PRIVATE arktoslib)

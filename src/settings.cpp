@@ -61,6 +61,14 @@
 **
 ****************************************************************************/
 
+#include <QLabel>
+#include <QSpinBox>
+#include <QComboBox>
+#include <QPushButton>
+#include <QBoxLayout>
+#include <QMessageBox>
+#include <QInputDialog>
+#include "applock.h"
 #include "settings.h"
 #include "profilesettings.h"
 
@@ -806,6 +814,107 @@ SettingsDialog::SettingsDialog(QWidget *parent)
 
     // DOH01: the DoH endpoint field only matters to the two Custom
     // modes — keep it greyed otherwise.
+    // App lock — PIN gate on browser launch (mobile-style).  Added
+    // programmatically after the WebRTC row on the Privacy page: the
+    // enable checkbox persists privacy/appLockEnabled and the button
+    // (re)provisions the salted hash.  Biometric unlock is the
+    // platform layer roadmap item on top of this gate.
+    {
+        QWidget *privacyParent = webrtcProtection->parentWidget();
+        QBoxLayout *privacyLayout =
+            qobject_cast<QBoxLayout *>(privacyParent->layout());
+        QCheckBox *appLockEnabled =
+            new QCheckBox(tr("Require PIN on startup (app lock)"), privacyParent);
+        appLockEnabled->setObjectName(QLatin1String("appLockEnabled"));
+        QPushButton *appLockSetPin =
+            new QPushButton(tr("Set / change PIN…"), privacyParent);
+        appLockSetPin->setObjectName(QLatin1String("appLockSetPin"));
+        if (privacyLayout) {
+            int row = privacyLayout->indexOf(webrtcProtection);
+            privacyLayout->insertWidget(row + 1, appLockEnabled);
+            privacyLayout->insertWidget(row + 2, appLockSetPin);
+            QLabel *appLockWhenLabel = new QLabel(
+                tr("When to lock:"), privacyParent);
+            QComboBox *appLockWhen = new QComboBox(privacyParent);
+            appLockWhen->setObjectName(QLatin1String("appLockWhen"));
+            appLockWhen->addItem(tr("At startup only"));
+            appLockWhen->addItem(tr("At startup and after idle timeout"));
+            appLockWhen->setCurrentIndex(AppLock::lockWhen() == 1 ? 1 : 0);
+            QLabel *appLockIdleLabel = new QLabel(
+                tr("Lock after minutes idle:"), privacyParent);
+            QSpinBox *appLockIdle = new QSpinBox(privacyParent);
+            appLockIdle->setObjectName(QLatin1String("appLockIdleMinutes"));
+            appLockIdle->setRange(1, 240);
+            appLockIdle->setValue(AppLock::idleMinutes());
+            privacyLayout->insertWidget(row + 3, appLockWhenLabel);
+            privacyLayout->insertWidget(row + 4, appLockWhen);
+            privacyLayout->insertWidget(row + 5, appLockIdleLabel);
+            privacyLayout->insertWidget(row + 6, appLockIdle);
+            const auto syncLockUi = [appLockEnabled, appLockWhen,
+                                     appLockIdle, appLockWhenLabel,
+                                     appLockIdleLabel]() {
+                const bool on = appLockEnabled->isChecked();
+                for (QWidget *w : {static_cast<QWidget *>(appLockWhen),
+                                   static_cast<QWidget *>(appLockIdle),
+                                   static_cast<QWidget *>(appLockWhenLabel),
+                                   static_cast<QWidget *>(appLockIdleLabel)})
+                    w->setEnabled(on);
+            };
+            syncLockUi();
+            QObject::connect(appLockEnabled, &QCheckBox::toggled,
+                             syncLockUi);
+            QObject::connect(appLockWhen,
+                             QOverload<int>::of(&QComboBox::currentIndexChanged),
+                             [](int index) {
+                AppLock::setLockWhen(index == 1 ? 1 : 0);
+            });
+            QObject::connect(appLockIdle,
+                             QOverload<int>::of(&QSpinBox::valueChanged),
+                             [](int minutes) {
+                AppLock::setIdleMinutes(minutes);
+            });
+        } else {
+            appLockEnabled->setParent(privacyParent);
+            appLockSetPin->setParent(privacyParent);
+        }
+        appLockEnabled->setChecked(AppLock::isEnabled() && AppLock::hasPin());
+        connect(appLockEnabled, &QCheckBox::toggled, this, [this](bool on) {
+            if (on && !AppLock::hasPin()) {
+                bool okInput = false;
+                const QString pin = QInputDialog::getText(
+                    this, tr("Set app lock PIN"),
+                    tr("Choose a PIN for browser startup:"),
+                    QLineEdit::Password, QString(), &okInput);
+                if (okInput && pin.size() >= 4)
+                    AppLock::setPin(pin);
+                else
+                    on = false;
+            }
+            AppLock::setEnabled(on);
+            QCheckBox *box = findChild<QCheckBox *>(
+                QLatin1String("appLockEnabled"));
+            if (box && box->isChecked() != on) {
+                QSignalBlocker blocker(box);
+                box->setChecked(on);
+            }
+        });
+        connect(appLockSetPin, &QPushButton::clicked, this, [this]() {
+            bool okInput = false;
+            const QString pin = QInputDialog::getText(
+                this, tr("Set app lock PIN"),
+                tr("Choose a PIN for browser startup (minimum 4 characters):"),
+                QLineEdit::Password, QString(), &okInput);
+            if (okInput && pin.size() >= 4) {
+                AppLock::setPin(pin);
+                QMessageBox::information(this, tr("App lock"),
+                    tr("PIN updated."));
+            } else if (okInput) {
+                QMessageBox::warning(this, tr("App lock"),
+                    tr("PIN must be at least 4 characters."));
+            }
+        });
+    }
+
     connect(secureDnsMode, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, [this](int index) { secureDnsServer->setEnabled(index >= 2); });
     // PDF01: the sanitize pass only applies to the in-browser viewing

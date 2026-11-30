@@ -52,14 +52,16 @@ jobs:
           cargo build --release --manifest-path src/rustcore/Cargo.toml
           cargo build --release --manifest-path src/rustdl/Cargo.toml
 
-      - name: qmake + build
-        # servo is auto-disabled: the embed artifact is absent by
-        # design here — the smoke matrix exercises the Chromium
-        # backend only.
+      - name: cmake + build browser and smoke harness
+        # The smoke harness is a separate binary (arktos-smoketests)
+        # linking arktoslib — no test code compiles into the shipped
+        # browser.  servo is auto-disabled: the embed artifact is
+        # absent by design here — the matrix exercises the Chromium
+        # backend only.  -j2 keeps engine TUs inside runner memory.
         run: |
-          cd src
-          "$QTDIR/bin/qmake" src.pro
-          make -j"$(nproc)"
+          cmake -B build-cmake -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_PREFIX_PATH="$QTDIR"
+          cmake --build build-cmake -j2 --target arktos arktos-smoketests
 
       - name: Install runtime deps
         run: |
@@ -91,7 +93,7 @@ jobs:
             limit="${entry##*|}"
             [ -n "$mode" ] || continue
             echo "=== $mode (timeout ${limit}s)"
-            if xvfb-run -a timeout "$limit" ./arktos "$mode" \
+            if xvfb-run -a timeout "$limit" ./build-cmake/arktos-smoketests "$mode" \
                 > "/tmp/smoke-$(echo "$mode" | tr -d -).log" 2>&1; then
               echo "PASS $mode"
             else

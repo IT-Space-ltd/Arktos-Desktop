@@ -33,7 +33,18 @@ include(../BuildProcess/install.pri)
 
 include(src.pri)
 
-SOURCES += main.cpp smoke.cpp
+# smoke.cpp lives in autotests/smoke/ — no test code compiles into the
+# shipped binary.  boot/ holds the prelaunch/parser/utility-mode
+# modules main() sequences.
+SOURCES += main.cpp applock.cpp \
+    boot/prelaunch.cpp \
+    boot/cliparser.cpp \
+    boot/climodes.cpp
+
+HEADERS += applock.h \
+    boot/prelaunch.h \
+    boot/cliparser.h \
+    boot/climodes.h
 
 DESTDIR = ../
 

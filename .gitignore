@@ -97,3 +97,17 @@ spikes/cef/qcefprobe/extensions/
 .flatpak-builder/
 fp-build/
 fp-repo/
+
+# cmake parallel build tree
+build-cmake/
+
+
+# local tooling artifacts
+/Reports/
+/bin/
+/lib/
+/lib64
+/share/
+/include/
+/pyvenv.cfg
+/*.pid
