@@ -545,6 +545,11 @@ jobs:
       - name: Build rust ffi archives
         # see the windows leg — qmake built these internally, cmake
         # auto-links whatever the probe finds at configure time.
+        # MACOSX_DEPLOYMENT_TARGET pins the archives to the app's link
+        # target — otherwise cargo defaults to the runner's newest and
+        # the link warns version-mismatch on every rust object.
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '26.0'
         run: |
           cargo build --release --locked --manifest-path src/adblock/rust/Cargo.toml
           cargo build --release --locked --manifest-path src/rustcore/Cargo.toml

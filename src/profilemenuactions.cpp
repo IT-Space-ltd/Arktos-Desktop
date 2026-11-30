@@ -17,6 +17,10 @@
  * Boston, MA  02110-1301  USA
  */
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+
 #include "profilemenuactions.h"
 
 #include "browserapplication.h"
@@ -54,8 +58,6 @@
 #include <errno.h>
 #include <signal.h>
 #include <unistd.h>
-#elif defined(Q_OS_WIN)
-#include <windows.h>
 #endif
 
 QString ProfileWipeConfirmDialog::confirmPhrase()

@@ -1,3 +1,7 @@
+#if defined(Q_OS_WIN)
+#include <windows.h>
+#endif
+
 #include "prelaunch.h"
 
 #include "adblock/adblockresourcehandler.h"
@@ -19,7 +23,6 @@
 #include <QSettings>
 #if defined(Q_OS_WIN)
 #include <stdio.h>
-#include <windows.h>
 #endif
 
 namespace boot {

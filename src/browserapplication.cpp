@@ -61,6 +61,10 @@
 **
 ****************************************************************************/
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+
 #include "browserapplication.h"
 #include "profilesettings.h"
 
@@ -138,9 +142,6 @@
 
 #include <qdebug.h>
 
-#ifdef Q_OS_WIN
-#include <windows.h>
-#endif
 
 // #define BROWSERAPPLICATION_DEBUG
 
