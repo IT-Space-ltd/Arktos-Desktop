@@ -29,6 +29,9 @@ cmake is the ONLY build system — qmake was removed entirely.
 Memory cap: -j2 (some TUs are ~1GB-class).  Targets: arktos (browser),
 arktos-smoketests (smoke harness — ALL smoke modes live there, none in
 the browser binary), tst_* (qtest unit suites, ~100, linking arktoslib).
+Unit tests require a separate build tree — configure with
+`cmake -B build-tests -DARKTOS_UNITTESTS=ON` and never ship that
+AUTOTESTS-enabled library configuration.
 Install: `cmake --install build-cmake` replicates the old qmake
 INSTALLS inventory (binary, sandbox launcher, icons, desktop file,
 translations, useragents.xml, bundled extensions, gzipped man page).

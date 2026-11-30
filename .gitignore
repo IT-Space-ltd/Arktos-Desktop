@@ -98,8 +98,9 @@ spikes/cef/qcefprobe/extensions/
 fp-build/
 fp-repo/
 
-# cmake parallel build tree
+# cmake parallel build trees
 build-cmake/
+build-tests/
 
 
 # local tooling artifacts
