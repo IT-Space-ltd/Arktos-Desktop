@@ -219,7 +219,7 @@ void ModelToolBar::dropEvent(QDropEvent *event)
 
     modelDropMimeData(event, m_model, m_rootIndex,
                       actionAt(mapFromGlobal(QCursor::pos())),
-                      [this](QAction *action) { return index(action); });
+                      [](QAction *action) { return index(action); });
     QToolBar::dropEvent(event);
 }
 

@@ -32,6 +32,9 @@ the browser binary), tst_* (qtest unit suites, ~100, linking arktoslib).
 Unit tests require a separate build tree — configure with
 `cmake -B build-tests -DARKTOS_UNITTESTS=ON` and never ship that
 AUTOTESTS-enabled library configuration.
+`tst_settingsdialog` expects the languagemanager fixtures at
+`<repo>/utils/languagemanager/.qm/locale`; for a direct build-tests run,
+use a temporary `utils -> autotests/utils` symlink and remove it after.
 Install: `cmake --install build-cmake` replicates the old qmake
 INSTALLS inventory (binary, sandbox launcher, icons, desktop file,
 translations, useragents.xml, bundled extensions, gzipped man page).

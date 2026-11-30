@@ -76,13 +76,13 @@ inline void wireTrustListRefresh(Receiver *receiver, Fn refresh)
 {
     QObject::connect(DomainBlocklist::instance(),
                      &DomainBlocklist::updateFinished,
-                     receiver, [receiver, refresh](bool) {
+                     receiver, [refresh](bool) {
         SiteShieldButton::clearTrustCache();
         refresh();
     });
     QObject::connect(TrancoList::instance(),
                      &TrancoList::updateFinished,
-                     receiver, [receiver, refresh](bool) {
+                     receiver, [refresh](bool) {
         SiteShieldButton::clearTrustCache();
         refresh();
     });

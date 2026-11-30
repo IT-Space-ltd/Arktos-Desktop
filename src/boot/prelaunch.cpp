@@ -1,4 +1,4 @@
-#if defined(Q_OS_WIN)
+#if defined(_WIN32)
 #include <windows.h>
 #endif
 

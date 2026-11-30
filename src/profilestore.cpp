@@ -44,8 +44,6 @@
 #include <qstandardpaths.h>
 
 static const char kAvatarFileName[] = "profile-avatar.png";
-static const char kSilhouetteResource[] =
-    ":/graphics/profile-silhouette.svg";
 
 // The registry file sits next to the profiles/ dir it describes, so a
 // store opened on an explicit path (tests) roots its whole tree there.

@@ -388,7 +388,8 @@ jobs:
           if ($env:FLAVOR -eq 'noservo' -and (Test-Path deploy\servo_embed.dll)) { throw "noservo payload carries servo_embed.dll" }
           # Arktos data payload — installedDataDirectory() resolves to
           # the exe dir on Windows, so stage beside it.
-          Copy-Item -Recurse src\.qm\locale deploy\locale
+          New-Item -ItemType Directory -Path deploy\locale | Out-Null
+          Copy-Item build-cmake\*.qm deploy\locale\
           Copy-Item src\useragent\useragents.xml deploy\
           if (Test-Path src\data\extensions) { Copy-Item -Recurse src\data\extensions deploy\extensions }
           # Tor expert bundle (windows-x86_64) — same artifact as

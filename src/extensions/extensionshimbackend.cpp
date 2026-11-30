@@ -8355,7 +8355,7 @@ QJsonObject ExtensionShimBackend::invokeTabGroups(
 
     // The {groupId, props} target resolution update/move share —
     // fills the outputs or the reply to return.
-    const auto groupTarget = [&args, &groupIdArg](
+    const auto groupTarget = [&groupIdArg](
         BrowserMainWindow **window, QString *gid, TabWidget **tw,
         QJsonObject *reply) {
         int chromeId = -1;
