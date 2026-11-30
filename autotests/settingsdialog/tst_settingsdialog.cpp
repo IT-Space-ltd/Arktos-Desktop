@@ -110,6 +110,7 @@ private slots:
     void searchShortcutNicknames();
     void resetSearchSettings();
     void sidebarNavigation();
+    void settingsPageTopology();
     void sidebarSettings();
     void sidebarPositionPicker();
     void sidebarPanelsListGeometry();
@@ -390,7 +391,7 @@ void tst_SettingsDialog::saveAndReload()
         dialog.tabWidget->setCurrentIndex(2);
         dialog.homeLineEdit->setText(QLatin1String("http://home.example.com/"));
         dialog.startupLastSessionRadio->setChecked(true);
-        dialog.showSearchBox->setChecked(true);
+        dialog.searchFieldRadio->setChecked(true);
         // ICONS01: pick a bundled set so the round-trip
         // proves the persisted id lands on the right combo row.
         const int tablerRow = dialog.iconThemeCombo->findData(
@@ -448,7 +449,7 @@ void tst_SettingsDialog::saveAndReload()
         SettingsDialog reloaded;
         QCOMPARE(reloaded.homeLineEdit->text(),
                  QLatin1String("http://home.example.com/"));
-        QVERIFY(reloaded.showSearchBox->isChecked());
+        QVERIFY(reloaded.searchFieldRadio->isChecked());
         QCOMPARE(reloaded.iconThemeCombo->currentData().toString(),
                  QLatin1String("tabler"));
         QCOMPARE(reloaded.expireHistory->currentIndex(), 2);
@@ -725,7 +726,7 @@ void tst_SettingsDialog::searchContextControls()
 
         // Flip the grouped toggles to non-default states.
         dialog.searchButtonRadio->setChecked(true);
-        QVERIFY(!dialog.showSearchBox->isChecked());
+        QVERIFY(!dialog.searchFieldRadio->isChecked());
         dialog.showEngineNicknameCheck->setChecked(false);
         dialog.alwaysNewTabCheck->setChecked(true);
         dialog.keepFieldEngineCheck->setChecked(false);
@@ -1110,7 +1111,7 @@ void tst_SettingsDialog::resetSearchSettings()
         QVERIFY(dialog.searchEngineFallback->isChecked());
         QVERIFY(!dialog.alwaysNewTabCheck->isChecked());
         QVERIFY(dialog.suggestInAddressFieldCheck->isChecked());
-        QVERIFY(!dialog.showSearchBox->isChecked());
+        QVERIFY(!dialog.searchFieldRadio->isChecked());
         QCOMPARE(dialog.shortcutHistoryToken->text(),
                  QLatin1String("@history"));
         QCOMPARE(settings.value(
@@ -1196,6 +1197,33 @@ void tst_SettingsDialog::sidebarNavigation()
         QCOMPARE(dialog.tabWidget->currentIndex(), 0);
         QCOMPARE(dialog.pagesList->currentRow(), 0);
     }
+}
+
+// IA01: task-oriented moves keep widget/object names and storage keys
+// stable while giving each control one canonical page.
+void tst_SettingsDialog::settingsPageTopology()
+{
+    SettingsDialog dialog;
+    const auto pageOf = [&dialog](QWidget *widget) {
+        QWidget *host = widget;
+        while (host && host->parentWidget() != dialog.tabWidget)
+            host = host->parentWidget();
+        return host ? dialog.tabWidget->indexOf(host) : -1;
+    };
+
+    QCOMPARE(pageOf(dialog.expireHistory),
+             int(SettingsDialog::PrivacyPage));
+    QCOMPARE(pageOf(dialog.languageButton),
+             int(SettingsDialog::GeneralPage));
+    QCOMPARE(pageOf(dialog.credentialGroupBox),
+             int(SettingsDialog::AutoFillPage));
+    QCOMPARE(pageOf(dialog.networkCacheGroup),
+             int(SettingsDialog::ProxyPage));
+    QCOMPARE(pageOf(dialog.renderEngineGroup),
+             int(SettingsDialog::AdvancedPage));
+    QCOMPARE(pageOf(dialog.disableGpuCompositing),
+             int(SettingsDialog::PerformancePage));
+    QVERIFY(!dialog.findChild<QCheckBox *>(QLatin1String("showSearchBox")));
 }
 
 // SIDE02: the sidebar controls live in the Appearance page's
@@ -2756,7 +2784,7 @@ void tst_SettingsDialog::contentBlockerEngine()
         SettingsDialog dialog;
         dialog.openAtPage(SettingsDialog::PrivacyPage);
         QCOMPARE(dialog.pagesList->currentItem()->text(),
-                 QStringLiteral("Privacy"));
+                 QStringLiteral("Privacy & Security"));
 
         // The picker lives inside the Privacy page's Content
         // Blocking group, not on a page of its own.
@@ -4742,8 +4770,9 @@ void tst_SettingsDialog::gpcSignalToggle()
     settings.remove(QLatin1String("privacy/gpcSignal"));
 }
 
-// PREFUI09: the Privacy page's Cookies / Site Permissions / Saved
-// Passwords groups keep a left-anchored form.  A QGridLayout cell that
+// PREFUI09: the Privacy page's Cookies / Site Permissions groups and
+// the Passwords & Autofill page's Saved Passwords group keep a
+// left-anchored form.  A QGridLayout cell that
 // spans the stretched column redirects the surplus width into the
 // label column (or centers the whole block), so the groups now keep
 // spanning rows out of the stretch column or use a vbox + trailing
@@ -4844,9 +4873,11 @@ void tst_SettingsDialog::privacyGroupAlignment()
                  .arg(gapAfter(dialog.permissionRemoveButton,
                                dialog.permissionClearAllButton))));
 
-    // Saved Passwords: status line full width, the three buttons pack
-    // left with a trailing spacer — Lock Now must not hug the right
-    // edge.
+    // Saved Passwords now lives on Passwords & Autofill: status line
+    // full width, the three buttons pack left with a trailing spacer —
+    // Lock Now must not hug the right edge.
+    dialog.tabWidget->setCurrentIndex(int(SettingsDialog::AutoFillPage));
+    qApp->processEvents();
     QVERIFY(qobject_cast<QVBoxLayout *>(
                 dialog.credentialGroupBox->layout()));
     QVERIFY(dialog.credentialPassphraseButton->x() <= 30);

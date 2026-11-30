@@ -1007,19 +1007,12 @@ SettingsDialog::SettingsDialog(QWidget *parent)
             this, &SettingsDialog::refreshSearchEngines);
 
     // SRCH04: the private/image pickers get the same unsaved-pick
-    // protection as the default combo, and the field/button radios
-    // share the showSearchBox key with the General page's checkbox.
+    // protection as the default combo; the field/button radios own the
+    // showSearchBox key.
     connect(privateEngineCombo, QOverload<int>::of(&QComboBox::activated),
             this, [this](int) { m_privateEngineComboDirty = true; });
     connect(imageEngineCombo, QOverload<int>::of(&QComboBox::activated),
             this, [this](int) { m_imageEngineComboDirty = true; });
-    connect(searchFieldRadio, &QRadioButton::toggled, this,
-            [this](bool on) { showSearchBox->setChecked(on); });
-    connect(showSearchBox, &QCheckBox::toggled, this, [this](bool on) {
-        (on ? static_cast<QRadioButton*>(searchFieldRadio)
-            : static_cast<QRadioButton*>(searchButtonRadio))
-                ->setChecked(true);
-    });
 
     // SRCH05: the inline engine editor — engine names/keywords come
     // from (possibly remote) OpenSearch XML so the list renders them
@@ -1460,10 +1453,9 @@ void SettingsDialog::loadFromSettings()
     startupPagesEdit->setPlainText(
         BrowserApplication::startupPages().join(QLatin1Char('\n')));
     settings.beginGroup(QLatin1String("MainWindow"));
-    // SRCH03+SRCH04: the same key backs the General checkbox and the
-    // Search page's field/button radios — button mode when off.
+    // SRCH03+SRCH04: the Search page's field/button radios own the
+    // key — button mode when off.
     const bool showBox = settings.value(QLatin1String("showSearchBox"), false).toBool();
-    showSearchBox->setChecked(showBox);
     searchFieldRadio->setChecked(showBox);
     searchButtonRadio->setChecked(!showBox);
     // SIDE01: the sidebar is off by default; its dock side is a
@@ -2044,7 +2036,7 @@ void SettingsDialog::saveToSettings()
             pages << trimmed;
     }
     settings.setValue(QLatin1String("startupPages"), pages);
-    settings.setValue(QLatin1String("showSearchBox"), showSearchBox->isChecked());
+    settings.setValue(QLatin1String("showSearchBox"), searchFieldRadio->isChecked());
     settings.setValue(QLatin1String("showSidebar"), showSidebar->isChecked());
     settings.setValue(QLatin1String("sidebarDockArea"),
                       sidebarDockArea->currentIndex() == 1
