@@ -359,6 +359,14 @@ jobs:
           echo #include ^<windows.h^> > probe.cpp
           echo int main() { return 0; } >> probe.cpp
           cl /c /EHsc /std:c++17 probe.cpp -o probe.obj && echo PROBE-PASS || echo PROBE-FAIL
+          rem v3 flag matrix — bare windows.h under each candidate
+          rem flag Qt6/cmake injects but qmake did not; the bare TU
+          rem compiles objidl.h too, so a failure here reproduces the
+          rem exact breakage without any project code involved.
+          cl /c /EHsc /std:c++20 probe.cpp -o p20.obj >nul 2>&1 && echo PROBE-CPP20-PASS || echo PROBE-CPP20-FAIL
+          cl /c /EHsc /std:c++17 /Zc:preprocessor probe.cpp -o pz17.obj >nul 2>&1 && echo PROBE-ZCPREP17-PASS || echo PROBE-ZCPREP17-FAIL
+          cl /c /EHsc /std:c++20 /Zc:preprocessor probe.cpp -o pz20.obj >nul 2>&1 && echo PROBE-ZCPREP20-PASS || echo PROBE-ZCPREP20-FAIL
+          cl /c /EHsc /std:c++17 /permissive- probe.cpp -o pp.obj >nul 2>&1 && echo PROBE-PERMISSIVE-PASS || echo PROBE-PERMISSIVE-FAIL
           rem v2: the same bare TU plus the exact compile definitions
           rem arktoslib carries — if this fails, a define is the vector.
           cl /c /EHsc /std:c++17 -DQT_NO_CAST_FROM_ASCII -DQT_NO_CAST_TO_ASCII -DQT_STRICT_ITERATORS probe.cpp -o probe_d.obj >nul 2>&1 && echo PROBE-DEFINES-PASS || echo PROBE-DEFINES-FAIL
