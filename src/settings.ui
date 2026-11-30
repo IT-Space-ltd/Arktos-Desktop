@@ -1988,6 +1988,57 @@
           <string>Content Blocking</string>
          </property>
          <layout class="QGridLayout" name="contentBlockingLayout" columnstretch="0,0,1">
+          <item row="0" column="0" colspan="2">
+           <widget class="QLabel" name="adblockEngineStatus">
+            <property name="text">
+             <string>Active engine: Built-in</string>
+            </property>
+            <property name="wordWrap">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="0" colspan="2">
+           <widget class="QCheckBox" name="blockPopupWindows">
+            <property name="toolTip">
+             <string>Blocks pop-up windows that sites try to open. A blocked pop-up indicator appears in the address bar, where a pop-up can be opened once or always allowed for the site.</string>
+            </property>
+            <property name="text">
+             <string>Block Popup Windows</string>
+            </property>
+            <property name="checked">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="0" colspan="2">
+           <widget class="QPushButton" name="adblockManageButton">
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
+              <horstretch>0</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+            <property name="accessibleName">
+             <string>Manage content-blocking filters</string>
+            </property>
+            <property name="toolTip">
+             <string>Opens the filter-list manager to enable, update or add ad and tracker blocking subscriptions.</string>
+            </property>
+            <property name="text">
+             <string>Manage content-blocking filters...</string>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item>
+        <widget class="QGroupBox" name="contentBlockingAdvancedGroup">
+         <property name="title">
+          <string>Advanced Content Blocking</string>
+         </property>
+         <layout class="QGridLayout" name="contentBlockingAdvancedLayout" columnstretch="0,0,1">
           <item row="0" column="0">
            <widget class="QLabel" name="adblockEngineLabel">
             <property name="text">
@@ -2022,48 +2073,6 @@
               <string>Brave adblock-rust (default)</string>
              </property>
             </item>
-           </widget>
-          </item>
-          <item row="1" column="0" colspan="2">
-           <widget class="QLabel" name="adblockEngineStatus">
-            <property name="text">
-             <string>Active engine: Built-in</string>
-            </property>
-            <property name="wordWrap">
-             <bool>true</bool>
-            </property>
-           </widget>
-          </item>
-          <item row="2" column="0" colspan="2">
-           <widget class="QCheckBox" name="blockPopupWindows">
-            <property name="toolTip">
-             <string>Blocks pop-up windows that sites try to open. A blocked pop-up indicator appears in the address bar, where a pop-up can be opened once or always allowed for the site.</string>
-            </property>
-            <property name="text">
-             <string>Block Popup Windows</string>
-            </property>
-            <property name="checked">
-             <bool>true</bool>
-            </property>
-           </widget>
-          </item>
-          <item row="3" column="0" colspan="2">
-           <widget class="QPushButton" name="adblockManageButton">
-            <property name="sizePolicy">
-             <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
-              <horstretch>0</horstretch>
-              <verstretch>0</verstretch>
-             </sizepolicy>
-            </property>
-            <property name="accessibleName">
-             <string>Manage content-blocking filters</string>
-            </property>
-            <property name="toolTip">
-             <string>Opens the filter-list manager to enable, update or add ad and tracker blocking subscriptions.</string>
-            </property>
-            <property name="text">
-             <string>Manage content-blocking filters...</string>
-            </property>
            </widget>
           </item>
          </layout>

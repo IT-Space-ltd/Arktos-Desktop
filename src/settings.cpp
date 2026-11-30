@@ -210,6 +210,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     setupUi(this);
 
     CollapsibleSection::attach(groupBox, false);
+    CollapsibleSection::attach(contentBlockingAdvancedGroup, false);
     CollapsibleSection::attach(hardeningGroupBox, false);
     CollapsibleSection::attach(pdfGroupBox, false);
     CollapsibleSection::attach(fingerprintGroupBox, false);
@@ -1236,8 +1237,8 @@ void SettingsDialog::changeEvent(QEvent *event)
 void SettingsDialog::retranslate()
 {
     retranslateUi(this);
-    for (QGroupBox *box : {groupBox, hardeningGroupBox,
-                           pdfGroupBox, fingerprintGroupBox,
+    for (QGroupBox *box : {groupBox, contentBlockingAdvancedGroup,
+                           hardeningGroupBox, pdfGroupBox, fingerprintGroupBox,
                            downloadEngineGroup, engineEditorGroupBox,
                            shortcutNicknamesGroupBox})
         CollapsibleSection::syncTitle(box);

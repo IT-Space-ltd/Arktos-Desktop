@@ -2793,14 +2793,16 @@ void tst_SettingsDialog::contentBlockerEngine()
         QCOMPARE(dialog.pagesList->currentItem()->text(),
                  QStringLiteral("Privacy & Security"));
 
-        // The picker lives inside the Privacy page's Content
-        // Blocking group, not on a page of its own.
+        // The picker lives inside the Privacy page's collapsed
+        // Advanced Content Blocking section, not on a page of its own.
         QWidget *host = dialog.adblockEngineCombo;
         while (host && host->parentWidget() != dialog.tabWidget)
             host = host->parentWidget();
         QVERIFY(host);
         QCOMPARE(dialog.tabWidget->indexOf(host),
                  int(SettingsDialog::PrivacyPage));
+        QCOMPARE(dialog.adblockEngineCombo->parentWidget(),
+                 static_cast<QWidget *>(dialog.contentBlockingAdvancedGroup));
         QCOMPARE(dialog.adblockEngineLabel->buddy(),
                  static_cast<QWidget *>(dialog.adblockEngineCombo));
         QVERIFY(!dialog.adblockEngineStatus->text().isEmpty());
@@ -3231,8 +3233,9 @@ void tst_SettingsDialog::privacyDisclosureSections()
 {
     SettingsDialog dialog;
     const QList<QGroupBox *> collapsed = {
-        dialog.groupBox, dialog.hardeningGroupBox,
-        dialog.pdfGroupBox, dialog.fingerprintGroupBox,
+        dialog.groupBox, dialog.contentBlockingAdvancedGroup,
+        dialog.hardeningGroupBox, dialog.pdfGroupBox,
+        dialog.fingerprintGroupBox,
     };
     for (QGroupBox *box : collapsed) {
         QVERIFY(box->isHidden());
