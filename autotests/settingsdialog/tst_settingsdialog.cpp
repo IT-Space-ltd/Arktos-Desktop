@@ -144,6 +144,7 @@ private slots:
     void privacyDisclosureSections();
     void settingsControlRegistry();
     void settingsControlSearch();
+    void downloadsDisclosure();
     void extensionPage();
     void extensionHostedStatus();
     void credentialsPage();
@@ -3309,6 +3310,30 @@ void tst_SettingsDialog::settingsControlSearch()
              int(SettingsDialog::PerformancePage));
     QVERIFY(dialog.hardwareAccel->hasFocus());
     QVERIFY(dialog.pagesFilter->text().isEmpty());
+}
+
+void tst_SettingsDialog::downloadsDisclosure()
+{
+    SettingsDialog dialog;
+    QVERIFY(dialog.downloadEngineGroup->isHidden());
+    QVERIFY(!dialog.groupBox_2->isHidden());
+
+    QToolButton *header = dialog.findChild<QToolButton *>(
+        QStringLiteral("downloadEngineGroupDisclosure"));
+    QVERIFY(header);
+    QCOMPARE(header->text(), QStringLiteral("Advanced Download Engine"));
+
+    QLayout *layout = dialog.groupBox_2->parentWidget()->layout();
+    QVERIFY(layout);
+    const int everydayIndex = layout->indexOf(dialog.groupBox_2);
+    const int headerIndex = layout->indexOf(header);
+    const int engineIndex = layout->indexOf(dialog.downloadEngineGroup);
+    QVERIFY(everydayIndex >= 0);
+    QVERIFY(everydayIndex < headerIndex);
+    QVERIFY(headerIndex < engineIndex);
+
+    header->click();
+    QVERIFY(!dialog.downloadEngineGroup->isHidden());
 }
 
 // EXT01/EXT03: the Extensions page over a real session-loaded

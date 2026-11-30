@@ -213,6 +213,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     CollapsibleSection::attach(hardeningGroupBox, false);
     CollapsibleSection::attach(pdfGroupBox, false);
     CollapsibleSection::attach(fingerprintGroupBox, false);
+    CollapsibleSection::attach(downloadEngineGroup, false);
 
     // PREFS01: the page is tab-hosted, so the button box connects by
     // hand — the .ui can't target accept()/reject() on a QWidget root.
@@ -1234,7 +1235,8 @@ void SettingsDialog::retranslate()
 {
     retranslateUi(this);
     for (QGroupBox *box : {groupBox, hardeningGroupBox,
-                           pdfGroupBox, fingerprintGroupBox})
+                           pdfGroupBox, fingerprintGroupBox,
+                           downloadEngineGroup})
         CollapsibleSection::syncTitle(box);
     updateSecurityLevelHint();
     updateContentBlockerStatus();
