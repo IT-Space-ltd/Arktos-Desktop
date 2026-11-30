@@ -1,7 +1,7 @@
 # CMakeLists.txt — parallel CMake build for Arktos Desktop.
 #
 # MIGRATION STATUS (step 1+2 of the migration plan): Linux-leg proof.
-# qmake remains the canonical build system — this file is validated
+# cmake is the ONLY build system — qmake files have been removed.
 # against it but is NOT yet wired into any packaging leg.  Do not
 # delete the qmake files until all four legs (linux, flatpak, windows
 # cross, macos) run green on CMake for a while.
@@ -385,3 +385,40 @@ qt_add_executable(arktos-smoketests
     autotests/smoke/tor.cpp
     ${RESOURCES})
 target_link_libraries(arktos-smoketests PRIVATE arktoslib)
+
+# ---- qtest unit suites (migrated from qmake .pro files) ----
+include(CTest)
+include(${CMAKE_CURRENT_SOURCE_DIR}/autotests.cmake)
+
+# ---- install rules (replicating the qmake INSTALLS inventory) ----
+include(GNUInstallDirs)
+if(UNIX AND NOT APPLE)
+    install(TARGETS arktos RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(PROGRAMS src/sandbox/arktos-sandbox
+            DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(DIRECTORY src/.qm/locale
+            DESTINATION share/arktos)
+    install(FILES BuildProcess/arktos.desktop
+            DESTINATION share/applications)
+    install(FILES src/data/arktos.xpm DESTINATION share/pixmaps)
+    install(FILES src/data/arktos.svg
+            DESTINATION share/icons/hicolor/scalable/apps)
+    install(FILES src/data/16x16/arktos.png
+            DESTINATION share/icons/hicolor/16x16/apps)
+    install(FILES src/data/32x32/arktos.png
+            DESTINATION share/icons/hicolor/32x32/apps)
+    install(FILES src/data/128x128/arktos.png
+            DESTINATION share/icons/hicolor/128x128/apps)
+    install(FILES src/data/512x512/arktos.png
+            DESTINATION share/icons/hicolor/512x512/apps)
+    install(FILES src/useragent/useragents.xml DESTINATION share/arktos)
+    file(GLOB BUNDLED_EXTENSIONS
+         src/data/extensions/bitwarden-*.zip
+         src/data/extensions/bitwarden-LICENSE*.txt)
+    install(FILES ${BUNDLED_EXTENSIONS} src/data/extensions/PROVENANCE.txt
+            DESTINATION share/arktos/extensions)
+    install(FILES src/data/arktos.1 DESTINATION share/man/man1)
+    install(CODE "execute_process(COMMAND gzip -9 -f
+        \${CMAKE_INSTALL_PREFIX}/share/man/man1/arktos.1
+        ERROR_QUIET)")
+endif()

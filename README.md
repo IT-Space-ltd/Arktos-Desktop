@@ -285,7 +285,7 @@ browsing profile:
   toolbar, immediately right of the URL bar, names the active tab's
   engine and offers "Reload in …" on the other backends. Tor windows
   stay Chromium-locked and private tabs refuse the swap.
-  - **Servo** (`qmake servo=1` + the servo-embed artifact) is an
+  - **Servo** (`cmake servo=1` + the servo-embed artifact) is an
     experimental degraded co-engine; its selector entries carry a
     note that page loads are slower than Chromium (running a debug
     servo-embed artifact marks the name "(debug build)" and warns
@@ -311,7 +311,7 @@ browsing profile:
     - Servo renders in-process, so its status-bar memory readout
       shows the shared whole-app figure marked "(shared)" rather
       than a per-tab number.
-  - **WPE WebKit** — an experimental backend (`qmake webkit=1`, WPE
+  - **WPE WebKit** — an experimental backend (`cmake webkit=1`, WPE
     stack via .devin/webkit-env.sh) registers alongside it and
     reports its real version ("WebKit x.y.z") in the selector
     surfaces.
@@ -430,7 +430,7 @@ browsing profile:
   third-party/domain restrictions, $important/$badfilter/$removeparam,
   $redirect to bundled stubs, cosmetic extended selectors and a
   scriptlet subset.
-- **Brave adblock-rust engine** — compiled in by default (qmake runs
+- **Brave adblock-rust engine** — compiled in by default (cmake runs
   cargo; opt out with `CONFIG-=adblock_rust` or `CONFIG+=no-rust`).
   With the engine compiled in it is the default matcher. Preferences
   → Privacy → Content Blocking lets you switch between Brave
@@ -1002,7 +1002,7 @@ BuildProcess/         bundling + fetch scripts (bundle-linux.sh, ...)
 
 ## Building
 
-Arktos uses the **qmake** build system against **Qt 6**. The reference
+Arktos uses the **cmake** build system against **Qt 6**. The reference
 toolchain is **Qt 6.12** — features such as the extension API and the
 DNS-mode control rely on recent Qt releases, so prefer the newest
 Qt 6 you can install.
@@ -1026,25 +1026,25 @@ env helper and build:
 
 ```sh
 source .devin/qt-env.sh   # QTDIR/PATH/LD_LIBRARY_PATH + offscreen default
-qmake && make -j$(nproc)
+cmake && make -j$(nproc)
 ```
 
-or put a `qmake6` symlink onto `~/.local/bin` pointing at
-`$QTDIR/bin/qmake` (what this tree's tooling expects on PATH).
+or put a `cmake6` symlink onto `~/.local/bin` pointing at
+`$QTDIR/bin/cmake` (what this tree's tooling expects on PATH).
 
 A system-packaged Qt 6 with the same modules works too — make sure
 the distro's *webengine*, *webchannel*, *core5compat*, *svg* and
-*tools/linguist* dev packages are present before running `qmake`.
+*tools/linguist* dev packages are present before running `cmake`.
 
 ### Build flags
 
-- **Rust crates — ON by default (RDEF01).** `.qmake.conf` adds
+- **Rust crates — ON by default (RDEF01).** `.cmake.conf` adds
   `CONFIG+=rustcore rustdl adblock_rust` whenever a cargo toolchain
   resolves (PATH first, then the user-local rustup at
-  `~/.cargo/bin`; no sudo, no system packages) and qmake runs cargo
+  `~/.cargo/bin`; no sudo, no system packages) and cmake runs cargo
   itself as part of `make`. Opt out per crate with
   `CONFIG-=rustcore` / `CONFIG-=rustdl` / `CONFIG-=adblock_rust`, or
-  `CONFIG+=no-rust` for all three. With no toolchain at all qmake
+  `CONFIG+=no-rust` for all three. With no toolchain at all cmake
   warns loudly and builds the Qt fallback paths, so the tree always
   configures. The crates:
     - `rustcore` — credential store backend, URL tracking-param
@@ -1061,8 +1061,8 @@ the distro's *webengine*, *webchannel*, *core5compat*, *svg* and
   `.devin/SERVO-SPIKE.md`); when it is absent the Servo option simply
   never appears — nothing links or loads against it. While a
   `libservo_embed.so` exists under `spikes/servo/servo-embed/target/`,
-  `.qmake.conf` auto-adds `CONFIG+=servo` so a plain `qmake && make`
-  cannot silently drop the backend; opt out with `qmake CONFIG-=servo`,
+  `.cmake.conf` auto-adds `CONFIG+=servo` so a plain `cmake && make`
+  cannot silently drop the backend; opt out with `cmake CONFIG-=servo`,
   `noservo=1` or `servo=0`. The canonical artifact step is
   `cargo build --release` in `spikes/servo/servo-embed/` — the
   resolver prefers `target/release` over `target/debug` at every
@@ -1075,12 +1075,12 @@ the distro's *webengine*, *webchannel*, *core5compat*, *svg* and
   experimental engine, not a performance option)
 - `webkit=1` — experimental WPE WebKit co-engine (WK06): compiles
   `src/engine/webkitbackend.cpp` and links `wpe-webkit-2.0` +
-  `wpe-platform-2.0` through pkg-config. `.qmake.conf` auto-adds
+  `wpe-platform-2.0` through pkg-config. `.cmake.conf` auto-adds
   `CONFIG+=webkit` whenever pkg-config resolves both packages — the
   user-local `~/wpe` prefix after `source .devin/webkit-env.sh` (the
   env also bakes the sideloaded-glibc recipe — sid ld.so interpreter
   + RPATH + compat shim — into every binary carrying the backend) or
-  a system WPE ≥ 2.54. Opt out with `qmake webkit=0`, `nowebkit=1` or
+  a system WPE ≥ 2.54. Opt out with `cmake webkit=0`, `nowebkit=1` or
   `CONFIG-=webkit`. A `webkit=1` build on a WPE-less host still
   compiles the backend TU — it just reports the engine unavailable
   (compile-but-inert, same contract as the Servo backend). The

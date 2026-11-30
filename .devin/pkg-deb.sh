@@ -42,30 +42,21 @@ LIBDIR=usr/lib/arktos   # bundle payload home inside the package
 fail() { echo "pkg-deb: FAIL: $*" >&2; exit 1; }
 note() { echo "pkg-deb: $*"; }
 
-[ -x "$QTDIR/bin/qmake" ] || fail "no qmake at $QTDIR/bin/qmake (set QTDIR)"
+[ -x "$QTDIR/bin/qmake" ] || note "no qmake at $QTDIR/bin — cmake only needs the Qt prefix path"
 
 cmd_build() {
-    # Enable a rust crate only when its release archive already exists —
-    # mirrors what the in-tree build was configured with; use
-    # ARKTOS_QMAKE_CONFIG to force a different set.
-    local cfg=""
-    [ -f "$SRCROOT/src/rustdl/target/release/libarktos_rustdl.a" ] \
-        && cfg="$cfg CONFIG+=rustdl"
-    [ -f "$SRCROOT/src/rustcore/target/release/libarktos_rustcore.a" ] \
-        && cfg="$cfg CONFIG+=rustcore"
-    cfg="${ARKTOS_QMAKE_CONFIG:-$cfg}"
-
-    local need_qmake=0 tok
-    [ -f "$SRCROOT/src/Makefile" ] || need_qmake=1
-    for tok in $cfg; do
-        grep -q -- "$tok" "$SRCROOT/src/Makefile" 2>/dev/null || need_qmake=1
-    done
-    if [ "$need_qmake" -eq 1 ]; then
-        note "configuring: qmake src.pro$cfg"
-        (cd "$SRCROOT/src" && "$QTDIR/bin/qmake" src.pro $cfg)
-    fi
-    (cd "$SRCROOT/src" && make -j"$JOBS")
-    [ -x "$SRCROOT/arktos" ] || fail "build produced no arktos binary"
+    # cmake is the only build system.  Rust crates auto-link when their
+    # release archives exist on disk — same autodetection semantics the
+    # qmake CONFIG tokens had.  CMAKE_PREFIX_PATH points at the Qt
+    # install; reconfigure is cheap when the cache already matches.
+    note "configuring: cmake (prefix $QTDIR)"
+    cmake -S "$SRCROOT" -B "$SRCROOT/build-cmake" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_PREFIX_PATH="$QTDIR" >/dev/null
+    cmake --build "$SRCROOT/build-cmake" --target arktos -j"$JOBS"
+    [ -x "$SRCROOT/build-cmake/arktos" ] || fail "build produced no arktos binary"
+    # canonical path the staging logic expects
+    ln -sf build-cmake/arktos "$SRCROOT/arktos"
 }
 
 cmd_stage() {

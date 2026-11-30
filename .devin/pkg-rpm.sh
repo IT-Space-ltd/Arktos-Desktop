@@ -162,7 +162,7 @@ spec_requires() {
 # by ServoBackend) — when the tree built it, it must be inside.
 assert_rust_payload() {
     local D="$1"
-    if grep -q 'libarktos_rustcore' "$SRCROOT/src/Makefile" 2>/dev/null; then
+    if [ -f "$SRCROOT/src/rustcore/target/release/libarktos_rustcore.a" ]; then
         # Byte-grep, not nm|grep -q: grep -q's early exit SIGPIPEs nm
         # mid-dump and pipefail reads that as failure.  "ac_init" only
         # enters the binary via the rustcore objects.

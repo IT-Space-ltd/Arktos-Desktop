@@ -3,11 +3,14 @@
 ## Static analysis
 SonarLint has no standalone CLI for local scans; the working setup is
 clang-tidy from pip (`pip3 install --user --break-system-packages
-clang-tidy` — bundles the LLVM binary). Run per file with the exact
-qmake compile flags (copy them from a verbose build log):
+clang-tidy` — bundles the LLVM binary). Run per file with the compile
+database:
 
-    clang-tidy src/<file>.cpp \
-      --checks='clang-analyzer-*,bugprone-*,cert-*' --quiet -- <flags>
+    clang-tidy src/<file>.cpp -p build-cmake \
+      --checks='clang-analyzer-*,bugprone-*,cert-*' --quiet
+
+(compile_commands.json in build-cmake carries the exact flags —
+configure with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON if missing.)
 
 Expected noise on this codebase: ~70% of findings are
 `cppcoreguidelines-owning-memory` false positives from Qt's
@@ -16,17 +19,20 @@ Qt flag arithmetic. 2026-11 scan of the THEM04/05 chrome recipe +
 smoke-split files: zero leaks, zero use-after-free, zero real issues.
 
 ## Build
-qmake-based. `cd src && make -j$(nproc)`. main.cpp is ~20k lines —
-full-TU recompiles are slow; smoke harnesses live in smoke.cpp
-(split phase 1) precisely to isolate that cost.
+cmake is the ONLY build system — qmake was removed entirely.
 
-## CMake (parallel build system — migration in progress)
-qmake is canonical; CMakeLists.txt is the Linux-leg proof (step 1+2).
-Build: `~/.local/bin/cmake -B build-cmake -S .
--DCMAKE_PREFIX_PATH=/home/szefi/Qt/6.12.0/gcc_64 -DCMAKE_BUILD_TYPE=Release`
-then `~/.local/bin/cmake --build build-cmake -j2`.  Memory cap: -j2
-(main.cpp/smoke.cpp are ~1GB-class TUs).  Not yet ported: install
-rules, translations, mac bundle data, windows manifest, servo.
+    cmake -B build-cmake -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_PREFIX_PATH=<qt-prefix>
+    cmake --build build-cmake -j2                # everything
+    cmake --build build-cmake --target arktos    # browser only
+
+Memory cap: -j2 (some TUs are ~1GB-class).  Targets: arktos (browser),
+arktos-smoketests (smoke harness — ALL smoke modes live there, none in
+the browser binary), tst_* (qtest unit suites, ~100, linking arktoslib).
+Install: `cmake --install build-cmake` replicates the old qmake
+INSTALLS inventory (binary, sandbox launcher, icons, desktop file,
+translations, useragents.xml, bundled extensions, gzipped man page).
+
 
 ## main.cpp split — extraction shapes
 Phase-2 extractions move inline `--*-smoke` blocks from main() into

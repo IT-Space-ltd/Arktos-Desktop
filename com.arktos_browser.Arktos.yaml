@@ -30,7 +30,7 @@
 # ~700-crate build caches independently of app changes) and installs to
 # /app/lib — ServoBackend::artifactPath()'s <bindir>/../lib candidate.
 # The arktos module then stages the artifact at
-# spikes/servo/servo-embed/target/release/ before qmake, so .qmake.conf
+# spikes/servo/servo-embed/target/release/ before cmake, so the artifact probe
 # auto-enables CONFIG+=servo exactly like a desktop build does.
 #
 # Sandbox policy (honest, minimal for a browser):
@@ -90,7 +90,7 @@ cleanup-commands:
 build-options:
   append-path: /usr/lib/sdk/rust-stable/bin
   env:
-    # qmake resolves QT+=webenginewidgets through /app/mkspecs/modules —
+    # cmake finds Qt6WebEngineWidgets through the /app prefix —
     # the qtwebengine baseapp installs its module .pri files there.
     QMAKEPATH: /app
     CARGO_HOME: /run/build/arktos/cargo-home
@@ -166,14 +166,14 @@ modules:
   - name: arktos
     buildsystem: simple
     build-commands:
-      # Stage the servo-embed artifact where .qmake.conf probes it — its
+      # Stage the servo-embed artifact where the cmake artifact probe looks — its
       # presence auto-enables CONFIG+=servo, the same signal a desktop
       # build gets (SRV01; the servo-embed module above guarantees the
       # artifact on x86_64, other arches skip it and stay servo-less).
       - if [ "$(uname -m)" = x86_64 ]; then mkdir -p spikes/servo/servo-embed/target/release && cp -a /app/lib/libservo_embed.so spikes/servo/servo-embed/target/release/; fi
-      - cd src && qmake src.pro PREFIX=/app CONFIG+=rustdl CONFIG+=rustcore
-      - make -C src -j${FLATPAK_BUILDER_N_JOBS}
-      - make -C src install
+      - cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/app -DCMAKE_PREFIX_PATH=/app
+      - cmake --build build --target arktos -j${FLATPAK_BUILDER_N_JOBS}
+      - cmake --install build
       # RC10 link-proof: the rustcore staticlib must be inside the binary —
       # a lost rust SDK ext would otherwise ship a silent no-rust fallback
       # that launches clean. ac_init is the arktos_core.h facade entry;

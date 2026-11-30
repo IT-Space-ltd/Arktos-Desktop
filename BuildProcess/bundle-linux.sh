@@ -28,12 +28,15 @@ ARCH="$(uname -m)"
 VER="${ARKTOS_VERSION:-1.0}"
 OUT="${1:-$SRCROOT/dist/Arktos-$VER-linux-$ARCH}"
 
-[ -x "$QTDIR/bin/qmake" ] || { echo "error: no qmake at $QTDIR/bin/qmake (set QTDIR)" >&2; exit 1; }
-
-if [ ! -x "$SRCROOT/arktos" ]; then
-    echo "bundle-linux: arktos binary missing — building first"
-    (cd "$SRCROOT/src" && "$QTDIR/bin/qmake" src.pro && make -j"${ARKTOS_BUNDLE_JOBS:-2}")
+if [ ! -x "$SRCROOT/build-cmake/arktos" ]; then
+    echo "bundle-linux: arktos binary missing — building first (cmake)"
+    cmake -S "$SRCROOT" -B "$SRCROOT/build-cmake" \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QTDIR"
+    cmake --build "$SRCROOT/build-cmake" --target arktos \
+        -j"${ARKTOS_BUNDLE_JOBS:-2}"
 fi
+# canonical path the rest of this script expects
+ln -sf build-cmake/arktos "$SRCROOT/arktos"
 
 rm -rf "$OUT"
 mkdir -p "$OUT/bin" "$OUT/lib" "$OUT/libexec" "$OUT/plugins" "$OUT/resources" \

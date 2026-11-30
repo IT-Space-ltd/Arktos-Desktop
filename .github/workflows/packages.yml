@@ -9,15 +9,15 @@
 # positioning are transitive deps of webenginewidgets that aqt does not
 # auto-install). Windows installs Qt via aqt directly with a patch for
 # the 6.11+ per-arch repo layout (upstream aqtinstall issue #1022).
-# The package drivers (.devin/pkg-*.sh) locate qmake via $QTDIR, which
-# each job derives from qmake on PATH.
+# The package drivers (.devin/pkg-*.sh) drive cmake; $QTDIR (derived
+# from qmake on PATH) is the CMAKE_PREFIX_PATH.
 #
 # Coverage:
 #   deb      — .devin/pkg-deb.sh (dpkg-buildpackage path) → dist/*.deb
 #   rpm      — .devin/pkg-rpm.sh (rpmbuild, spec at rpm/arktos.spec)
 #   flatpak  — flatpak-builder action → com.arktos_browser.Arktos.flatpak
-#   windows  — qmake + nmake + windeployqt → zipped portable package
-#   macos    — qmake + make + macdeployqt → Arktos.dmg
+#   windows  — cmake + nmake + windeployqt → zipped portable package
+#   macos    — cmake + make + macdeployqt → Arktos.dmg
 
 name: packages
 
@@ -340,17 +340,18 @@ jobs:
           rem vcvars env dies with this step — re-export the piece the
           rem NSIS step needs (CRT redist dir for the installer payload).
           echo VCToolsRedistDir=%VCToolsRedistDir%>> %GITHUB_ENV%
-          "%QTDIR%\bin\qmake.exe" -o Makefile arktos.pro
-          rem Packaging only needs the app — autotests/tools aren't
-          rem deployed, and serial nmake over ~65 test binaries stalls
-          rem the job for hours. Build just the src subdir target.
-          nmake sub-src
+          rem cmake is the only build system.  NMake generator matches
+          rem the vcvars environment this step already loaded.
+          "%QTDIR%\bin\cmake.exe" -S . -B build-cmake -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="%QTDIR%"
+          rem Packaging only needs the app — the autotest targets aren't
+          rem deployed. Build just the browser target.
+          "%QTDIR%\bin\cmake.exe" --build build-cmake --target arktos
 
       - name: Deploy
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path deploy | Out-Null
-          Copy-Item arktos.exe deploy\
+          Copy-Item build-cmake\arktos.exe deploy\
           & "$env:QTDIR\bin\windeployqt.exe" --release --no-translations deploy\arktos.exe
           # servo-embed DLL beside the exe — ServoBackend::artifactPath()
           # resolves <bindir>/servo_embed.dll.
@@ -495,9 +496,11 @@ jobs:
 
       - name: Build
         run: |
-          "$QTDIR/bin/qmake" -o Makefile arktos.pro
-          make -j"$(sysctl -n hw.ncpu)"
-          [ "$FLAVOR" = servo ] || mv Arktos.app "$APP"
+          cmake -S . -B build-cmake -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_PREFIX_PATH="$QTDIR"
+          cmake --build build-cmake --target arktos \
+              -j"$(sysctl -n hw.ncpu)"
+          mv build-cmake/Arktos.app "$APP"
 
       - name: Stage payload + bundled tor into the .app
         run: |
