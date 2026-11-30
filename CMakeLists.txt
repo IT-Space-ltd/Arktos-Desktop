@@ -160,6 +160,7 @@ set(SOURCES
     src/qrcodegen.cpp
     src/readermode.cpp
     src/readersanitizer.cpp
+    src/argon2id.c
     src/rustcorebridge.cpp
     src/rustdownloadengine.cpp
     src/sandbox/bwrapgenerator.cpp
@@ -363,12 +364,29 @@ endif()
 # ---- rust ffi archives: auto-detected on-disk exactly like qmake ----
 set(RUST_LIBS "")
 set(RUST_DEFS "")
-set(ADBLOCK_RUST_LIB
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/adblock/rust/target/release/libarktos_adblock_ffi.a)
-set(RUSTCORE_LIB
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/rustcore/target/release/libarktos_rustcore.a)
-set(RUSTDL_LIB
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/rustdl/target/release/libarktos_rustdl.a)
+# cargo names the staticlib per-platform: lib<name>.a on unix,
+# <name>.lib on windows-msvc — probe both or the windows build silently
+# drops the rust config and links nothing.
+foreach(spec
+        "adblock/rust:arktos_adblock_ffi"
+        "rustcore:arktos_rustcore"
+        "rustdl:arktos_rustdl")
+    string(REPLACE ":" ";" parts ${spec})
+    list(GET parts 0 reldir)
+    list(GET parts 1 base)
+    string(TOUPPER "${base}" upper)
+    set(${upper}_LIB "")
+    foreach(candidate
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/${reldir}/target/release/lib${base}.a
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/${reldir}/target/release/${base}.lib)
+        if(EXISTS ${candidate})
+            set(${upper}_LIB ${candidate})
+        endif()
+    endforeach()
+endforeach()
+set(ADBLOCK_RUST_LIB ${ARKTOS_ADBLOCK_FFI_LIB})
+set(RUSTCORE_LIB ${ARKTOS_RUSTCORE_LIB})
+set(RUSTDL_LIB ${ARKTOS_RUSTDL_LIB})
 if(EXISTS ${ADBLOCK_RUST_LIB})
     list(APPEND RUST_LIBS ${ADBLOCK_RUST_LIB})
     list(APPEND RUST_DEFS ARKTOS_ADBLOCK_RUST)
