@@ -17,7 +17,12 @@ function(arktos_autotest target)
     # RESOURCES in-target: qrc registration objects strip out of
     # static libs, so the suites that Q_INIT_RESOURCE(htmls/data) need
     # them compiled directly — same pattern as the executables.
-    qt_add_executable(${target} ${ARG_SOURCES} ${ARG_QRC} ${RESOURCES})
+    # fakeengine.h carries Q_OBJECT classes (FakeEngineBackend et
+    # al.) used by the engine/tab suites — AUTOMOC only scans headers
+    # in the target's own sources, so it must ride along even where
+    # unused; the moc cost is trivial next to the qrc TUs.
+    qt_add_executable(${target} ${ARG_SOURCES} ${ARG_QRC} ${RESOURCES}
+        ${CMAKE_SOURCE_DIR}/autotests/fakeengine.h)
     if(ARG_NOQT)
         # freestanding C probes — no Qt, no arktoslib
     else()
@@ -36,8 +41,18 @@ function(arktos_autotest target)
     # et al.) resolve cwd-relative, exactly as the qmake era ran them.
     list(GET ARG_SOURCES 0 _first_src)
     get_filename_component(_suite_dir "${_first_src}" DIRECTORY)
-    add_test(NAME ${target} COMMAND ${target}
-             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/${_suite_dir})
+    # QtWebEngine suites cannot run on the offscreen platform (the
+    # chromium render process needs a real GL surface) — wrap in
+    # xvfb-run when it exists, exactly how the qmake-era CI ran them.
+    find_program(XVFB_RUN xvfb-run)
+    if(XVFB_RUN)
+        add_test(NAME ${target}
+                 COMMAND ${XVFB_RUN} -a $<TARGET_FILE:${target}>
+                 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/${_suite_dir})
+    else()
+        add_test(NAME ${target} COMMAND ${target}
+                 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/${_suite_dir})
+    endif()
 endfunction()
 
 
