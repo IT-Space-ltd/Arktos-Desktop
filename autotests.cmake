@@ -23,7 +23,8 @@ function(arktos_autotest target)
     else()
         target_link_libraries(${target} PRIVATE arktoslib Qt6::Test)
         target_include_directories(${target} PRIVATE
-            ${CMAKE_SOURCE_DIR}/autotests)
+            ${CMAKE_SOURCE_DIR}/autotests
+            ${CMAKE_SOURCE_DIR}/autotests/modeltest)
         target_compile_definitions(${target} PRIVATE AUTOTESTS)
         # the suites predate the application's strict-ASCII regime —
         # their literals are plain const char*.  -U cancels the PUBLIC
