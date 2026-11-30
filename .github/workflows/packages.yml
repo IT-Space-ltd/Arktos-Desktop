@@ -559,7 +559,12 @@ jobs:
           # straight from the source tree into the bundle-relative path
           # installedDataDirectory() resolves.
           mkdir -p "$APP/Contents/Resources/share/arktos"
-          cp -a src/.qm/locale "$APP/Contents/Resources/share/arktos/"
+          # cmake compiles the .qm set in the build tree (qmake used to
+          # lrelease into src/.qm) — land them in the bundle-relative
+          # locale dir either way the generator emits them.
+          mkdir -p "$APP/Contents/Resources/share/arktos/locale"
+          cp -a build-cmake/*.qm "$APP/Contents/Resources/share/arktos/locale/" 2>/dev/null \
+            || cp -a build-cmake/locale/*.qm "$APP/Contents/Resources/share/arktos/locale/"
           cp -a src/useragent/useragents.xml \
                 "$APP/Contents/Resources/share/arktos/"
           cp -a src/data/extensions \
