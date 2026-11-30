@@ -55,11 +55,17 @@ cd "$BUILD" || die "cannot cd to $BUILD"
 # shellcheck disable=SC1090
 . "$ROOT/.devin/qt-env.sh"
 
-QMAKE=$(command -v qmake6 || command -v qmake) || die "qmake not found"
+command -v clang++ >/dev/null || die "clang++ not found"
 
-echo "check-coverage: qmake ($("$QMAKE" -query QT_VERSION), linux-clang) + make -j$JOBS"
-"$QMAKE" -spec linux-clang CONFIG+=coverage arktos.pro || die "qmake failed"
-make -j"$JOBS" sub-src sub-autotests || die "build failed"
+echo "check-coverage: cmake (clang, --coverage) + ctest -j$JOBS"
+cmake -S "$BUILD" -B "$BUILD/build-cov" \
+    -DCMAKE_BUILD_TYPE=Debug \
+    -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+    -DCMAKE_C_FLAGS=--coverage -DCMAKE_CXX_FLAGS=--coverage \
+    -DCMAKE_EXE_LINKER_FLAGS=--coverage \
+    -DCMAKE_PREFIX_PATH="$QTDIR" \
+    -DARKTOS_UNITTESTS=ON || die "cmake configure failed"
+cmake --build "$BUILD/build-cov" -j"$JOBS" || die "build failed"
 
 PROFDIR="$BUILD/.coverage"
 mkdir -p "$PROFDIR"
