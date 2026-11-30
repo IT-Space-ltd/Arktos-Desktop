@@ -352,6 +352,14 @@ jobs:
           echo VCToolsRedistDir=%VCToolsRedistDir%>> %GITHUB_ENV%
           rem cmake is the only build system.  NMake generator matches
           rem the vcvars environment this step already loaded.
+          rem TRIAGE probe: objidl.h 'string' syntax errors appeared in
+          rem the cmake build but never in qmake's — isolate whether the
+          rem runner's VS2026/SDK combination compiles a bare windows.h
+          rem TU at all (toolchain issue) or only fails under our flags.
+          echo #include ^<windows.h^> > probe.cpp
+          echo int main() { return 0; } >> probe.cpp
+          cl /c /EHsc /std:c++17 probe.cpp -o probe.obj && echo PROBE-PASS || echo PROBE-FAIL
+          cl /c /EHsc /std:c++latest probe.cpp -o probe2.obj >nul 2>&1 && echo PROBE-LATEST-PASS || echo PROBE-LATEST-FAIL
           cmake -S . -B build-cmake -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="%QTDIR%"
           rem Packaging only needs the app — the autotest targets aren't
           rem deployed. Build just the browser target.
@@ -518,7 +526,10 @@ jobs:
               -DCMAKE_PREFIX_PATH="$QTDIR"
           cmake --build build-cmake --target arktos \
               -j"$(sysctl -n hw.ncpu)"
-          mv build-cmake/Arktos.app "$APP"
+          # qt_add_executable's bundle naming doesn't reliably follow
+          # OUTPUT_NAME across Qt versions — glob whatever it produced
+          # (exactly one .app exists in the build root).
+          mv build-cmake/*.app "$APP"
 
       - name: Stage payload + bundled tor into the .app
         run: |
