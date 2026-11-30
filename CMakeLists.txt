@@ -276,7 +276,9 @@ qt_add_executable(arktos src/main.cpp ${RESOURCES})
 # and users both expect that spelling); the cmake target stays lowercase
 # for the linux binary/install rules.
 if(APPLE)
-    set_target_properties(arktos PROPERTIES OUTPUT_NAME Arktos)
+    set_target_properties(arktos PROPERTIES
+        OUTPUT_NAME Arktos
+        MACOSX_BUNDLE TRUE)
 endif()
 
 target_compile_definitions(arktoslib PUBLIC
