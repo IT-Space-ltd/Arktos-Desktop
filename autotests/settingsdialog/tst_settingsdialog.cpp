@@ -1423,9 +1423,20 @@ void tst_SettingsDialog::sidebarPanelsListGeometry()
     const QRect first = list->visualItemRect(list->item(0));
     QVERIFY(first.top() >= 0);
 
-    // Content width, not page width: the widget never exceeds its
-    // content sizeHint and stays well inside its group box.
-    QVERIFY(list->width() <= list->sizeHint().width() + 1);
+    int maxBoxWidth = 0;
+    for (int row = 0; row < list->count(); ++row) {
+        QListWidgetItem *item = list->item(row);
+        const QModelIndex index = list->indexFromItem(item);
+        if (QWidget *box = list->indexWidget(index))
+            maxBoxWidth = qMax(maxBoxWidth, box->sizeHint().width());
+    }
+    QVERIFY(maxBoxWidth > 0);
+
+    // Content width, not page width: the real checkbox index widgets
+    // determine the width and the list stays well inside its group box.
+    const int contentWidth = maxBoxWidth + 2 * list->frameWidth();
+    QVERIFY(qAbs(list->width() - contentWidth) <= 1);
+    QVERIFY(list->width() >= list->sizeHintForColumn(0));
     QVERIFY(list->width() < dialog.sidebarGroupBox->width() / 2);
 
     // SIDE10: the list hugs the left of its column directly under the
@@ -3974,7 +3985,22 @@ void tst_SettingsDialog::extensionColumnSizing()
     dialog.show();
     qApp->processEvents();
     QVERIFY(header->sectionSize(3) <= 160);
-    QVERIFY(header->sectionSize(stretchColumn) > header->sectionSize(3));
+
+    // The stretch column owns whatever slack the viewport has.  On the
+    // minimal offscreen screen UIP06 caps the 900px request, leaving
+    // less slack than Source's fixed width; when more slack exists,
+    // it must go to Description instead of Source.
+    int fixedWidth = 0;
+    for (int column = 0; column < columns; ++column) {
+        if (column != stretchColumn)
+            fixedWidth += header->sectionSize(column);
+    }
+    const int slack =
+        dialog.extensionsTree->viewport()->width() - fixedWidth;
+    QVERIFY(qAbs(header->sectionSize(stretchColumn) - slack) <= 2);
+    if (slack > header->sectionSize(3))
+        QVERIFY(header->sectionSize(stretchColumn)
+                > header->sectionSize(3));
 }
 
 // PREFUI04: the Performance page — every control persists under its

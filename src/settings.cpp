@@ -2724,6 +2724,23 @@ void SettingsDialog::installSidebarPanelBoxes()
                              item->text(), item->icon(),
                              item->toolTip());
     }
+
+    // The real checkbox index widgets replace the painted cells, so
+    // QListView's content-size probe sees empty rows and would leave
+    // the list at the scroll area's tiny minimum width.  Measure the
+    // boxes directly and pin the list so its viewport fits the widest row.
+    int contentsWidth = 0;
+    for (int row = 0; row < sidebarPanelsList->count(); ++row) {
+        QListWidgetItem *item = sidebarPanelsList->item(row);
+        if (!item)
+            continue;
+        const QModelIndex index = sidebarPanelsList->indexFromItem(item);
+        if (QWidget *box = sidebarPanelsList->indexWidget(index))
+            contentsWidth = qMax(contentsWidth, box->sizeHint().width());
+    }
+    if (contentsWidth > 0)
+        sidebarPanelsList->setFixedWidth(
+            contentsWidth + 2 * sidebarPanelsList->frameWidth());
 }
 
 void SettingsDialog::updateSidebarPanelButtonStates()
