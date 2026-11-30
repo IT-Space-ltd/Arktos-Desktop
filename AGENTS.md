@@ -49,3 +49,15 @@ smoke.cpp in one of two shapes:
   ...)`, reference-capture semantics preserved exactly.
 Every move must be verified byte-identical modulo the 4-space dedent
 before compiling; compile cycle is ~12 min for main.cpp+smoke.cpp.
+
+## Windows CI pitfalls (1.4.4 release cycle)
+- DATADIR/PKGDATADIR compile definitions must stay off Windows: DATADIR
+  is an enum name in the SDK's objidl.h and a global string macro of the
+  same name breaks every TU including windows.h (error C2059 'string').
+- cargo names staticlibs <name>.lib on windows-msvc vs lib<name>.a on
+  unix — cmake's artifact probe checks both spellings.
+- rust staticlibs on MSVC need advapi32/bcrypt/ntdll/userenv/ws2_32
+  linked explicitly; rustc's /defaultlib directives do not propagate
+  out of a staticlib (ntdll!NtCreateNamedPipeFile is the canary).
+- argon2id.c must stay in the cmake source list (securestore's
+  non-rustcore fallback KDF) — qmake had it unconditional in src.pri.
