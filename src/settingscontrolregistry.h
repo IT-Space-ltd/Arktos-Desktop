@@ -51,8 +51,8 @@ inline constexpr Entry entries[] = {
      QT_TR_NOOP("display language localization locale translate"), false},
 
     {SettingsDialog::SearchPage, "engineTree",
-     QT_TR_NOOP("Manage search engines"), QT_TR_NOOP("Search Engines"),
-     QT_TR_NOOP("engine add remove edit nickname keyword default private image"), false},
+     QT_TR_NOOP("Manage search engines"), QT_TR_NOOP("Manage Search Engines"),
+     QT_TR_NOOP("engine add remove edit nickname keyword default private image"), true},
     {SettingsDialog::SearchPage, "defaultEngineCombo",
      QT_TR_NOOP("Default search engine"), QT_TR_NOOP("Search Engines"),
      QT_TR_NOOP("default engine search provider"), false},
@@ -72,7 +72,7 @@ inline constexpr Entry entries[] = {
      QT_TR_NOOP("Address bar suggestions"), QT_TR_NOOP("Search Suggestions"),
      QT_TR_NOOP("autocomplete suggest keyword privacy"), false},
     {SettingsDialog::SearchPage, "shortcutBookmarksCheck",
-     QT_TR_NOOP("Bookmark nickname shortcut"), QT_TR_NOOP("Shortcut Nicknames"),
+     QT_TR_NOOP("Bookmark nickname shortcut"), QT_TR_NOOP("Nickname Shortcuts"),
      QT_TR_NOOP("nickname shortcut bookmarks history tabs scoped completion"), false},
 
     {SettingsDialog::AppearancePage, "themePicker",

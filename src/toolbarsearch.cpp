@@ -588,7 +588,8 @@ void ToolbarSearch::showEnginesDialog()
     // OpenSearchDialog stays as the fallback for a ToolbarSearch with
     // no BrowserMainWindow ancestor.
     if (BrowserMainWindow::parentWindow(this)) {
-        SettingsDialog::openPage(this, SettingsDialog::SearchPage);
+        SettingsDialog::openPage(this, SettingsDialog::SearchPage,
+                                 QStringLiteral("engineTree"));
         return;
     }
     OpenSearchDialog dialog(this);

@@ -145,6 +145,7 @@ private slots:
     void settingsControlRegistry();
     void settingsControlSearch();
     void downloadsDisclosure();
+    void searchEngineEditorDisclosure();
     void extensionPage();
     void extensionHostedStatus();
     void credentialsPage();
@@ -3334,6 +3335,43 @@ void tst_SettingsDialog::downloadsDisclosure()
 
     header->click();
     QVERIFY(!dialog.downloadEngineGroup->isHidden());
+}
+
+void tst_SettingsDialog::searchEngineEditorDisclosure()
+{
+    SettingsDialog dialog;
+    QVERIFY(dialog.engineEditorGroupBox->isHidden());
+    QVERIFY(!dialog.enginesGroupBox->isHidden());
+    QCOMPARE(dialog.defaultEngineCombo->parentWidget(),
+             static_cast<QWidget *>(dialog.enginesGroupBox));
+
+    QToolButton *header = dialog.findChild<QToolButton *>(
+        QStringLiteral("engineEditorGroupBoxDisclosure"));
+    QVERIFY(header);
+    QCOMPARE(header->text(), QStringLiteral("Manage Search Engines"));
+
+    QLayout *layout = dialog.enginesGroupBox->parentWidget()->layout();
+    QVERIFY(layout);
+    const int pickerIndex = layout->indexOf(dialog.enginesGroupBox);
+    const int headerIndex = layout->indexOf(header);
+    const int editorIndex = layout->indexOf(dialog.engineEditorGroupBox);
+    const int fieldIndex = layout->indexOf(dialog.searchFieldGroupBox);
+    QVERIFY(pickerIndex >= 0);
+    QVERIFY(pickerIndex < headerIndex);
+    QVERIFY(headerIndex < editorIndex);
+    QVERIFY(editorIndex < fieldIndex);
+
+    header->click();
+    QVERIFY(!dialog.engineEditorGroupBox->isHidden());
+    QVERIFY(!dialog.engineTree->isHidden());
+
+    QVERIFY(dialog.shortcutNicknamesGroupBox->isHidden());
+    QToolButton *shortcutHeader = dialog.findChild<QToolButton *>(
+        QStringLiteral("shortcutNicknamesGroupBoxDisclosure"));
+    QVERIFY(shortcutHeader);
+    QCOMPARE(shortcutHeader->text(), QStringLiteral("Nickname Shortcuts"));
+    shortcutHeader->click();
+    QVERIFY(!dialog.shortcutNicknamesGroupBox->isHidden());
 }
 
 // EXT01/EXT03: the Extensions page over a real session-loaded

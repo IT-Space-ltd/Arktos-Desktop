@@ -115,7 +115,8 @@ public:
     // tab; with no BrowserMainWindow ancestor (autotests, detached
     // widgets) it is shown as a standalone modeless window so the
     // deep link still lands somewhere.
-    static void openPage(QWidget *context, Page page);
+    static void openPage(QWidget *context, Page page,
+                         const QString &controlObjectName = QString());
     // CMD01: display names for the sidebar pages, kept in enum order —
     // the command palette deep-links to sections without constructing
     // the dialog.  Must match settings.ui's pagesList order.

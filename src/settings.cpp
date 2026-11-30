@@ -214,6 +214,8 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     CollapsibleSection::attach(pdfGroupBox, false);
     CollapsibleSection::attach(fingerprintGroupBox, false);
     CollapsibleSection::attach(downloadEngineGroup, false);
+    CollapsibleSection::attach(engineEditorGroupBox, false);
+    CollapsibleSection::attach(shortcutNicknamesGroupBox, false);
 
     // PREFS01: the page is tab-hosted, so the button box connects by
     // hand — the .ui can't target accept()/reject() on a QWidget root.
@@ -1236,7 +1238,8 @@ void SettingsDialog::retranslate()
     retranslateUi(this);
     for (QGroupBox *box : {groupBox, hardeningGroupBox,
                            pdfGroupBox, fingerprintGroupBox,
-                           downloadEngineGroup})
+                           downloadEngineGroup, engineEditorGroupBox,
+                           shortcutNicknamesGroupBox})
         CollapsibleSection::syncTitle(box);
     updateSecurityLevelHint();
     updateContentBlockerStatus();
@@ -2672,10 +2675,11 @@ void SettingsDialog::reject()
 }
 
 // static
-void SettingsDialog::openPage(QWidget *context, Page page)
+void SettingsDialog::openPage(QWidget *context, Page page,
+                              const QString &controlObjectName)
 {
     if (BrowserMainWindow *window = BrowserMainWindow::parentWindow(context)) {
-        window->showSettingsPage(int(page));
+        window->showSettingsPage(int(page), controlObjectName);
         return;
     }
     // No window to host the tab — show the page as a standalone
@@ -2684,7 +2688,10 @@ void SettingsDialog::openPage(QWidget *context, Page page)
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     QObject::connect(dialog, &SettingsDialog::closeRequested,
                      dialog, &QWidget::close);
-    dialog->openAtPage(page);
+    if (controlObjectName.isEmpty())
+        dialog->openAtPage(page);
+    else
+        dialog->openControl(page, controlObjectName);
     dialog->show();
 }
 
