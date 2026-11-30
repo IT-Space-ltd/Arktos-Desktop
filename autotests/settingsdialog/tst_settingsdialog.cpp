@@ -48,6 +48,7 @@
 #include <qwebengineprofile.h>
 
 #include "settings.h"
+#include "settingscontrolregistry.h"
 #include "addressdialog.h"
 #include "autofillmanager.h"
 #include "adblockdialog.h"
@@ -141,6 +142,8 @@ private slots:
     void permissionsPage();
     void securityLevelHint();
     void privacyDisclosureSections();
+    void settingsControlRegistry();
+    void settingsControlSearch();
     void extensionPage();
     void extensionHostedStatus();
     void credentialsPage();
@@ -3266,6 +3269,46 @@ void tst_SettingsDialog::privacyDisclosureSections()
         QVERIFY(header);
         QVERIFY(!header->text().isEmpty());
     }
+}
+
+void tst_SettingsDialog::settingsControlRegistry()
+{
+    SettingsDialog dialog;
+    for (const SettingsControlRegistry::Entry &entry :
+         SettingsControlRegistry::entries) {
+        const QString objectName =
+            SettingsControlRegistry::objectName(entry);
+        QWidget *control = dialog.findChild<QWidget *>(objectName);
+        QVERIFY2(control, qPrintable(objectName));
+
+        QWidget *host = control;
+        while (host && host->parentWidget() != dialog.tabWidget)
+            host = host->parentWidget();
+        QVERIFY2(host, qPrintable(objectName));
+        QCOMPARE(dialog.tabWidget->indexOf(host), int(entry.page));
+    }
+}
+
+void tst_SettingsDialog::settingsControlSearch()
+{
+    SettingsDialog dialog;
+    dialog.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+
+    dialog.pagesFilter->setText(QStringLiteral("webrtc"));
+    QTest::keyClick(dialog.pagesFilter, Qt::Key_Return);
+    QCOMPARE(dialog.tabWidget->currentIndex(),
+             int(SettingsDialog::PrivacyPage));
+    QVERIFY(!dialog.hardeningGroupBox->isHidden());
+    QVERIFY(dialog.webrtcProtection->hasFocus());
+    QCOMPARE(dialog.pagesFilter->text(), QStringLiteral("webrtc"));
+
+    QVERIFY(dialog.openControl(SettingsDialog::PerformancePage,
+                               QStringLiteral("hardwareAccel")));
+    QCOMPARE(dialog.tabWidget->currentIndex(),
+             int(SettingsDialog::PerformancePage));
+    QVERIFY(dialog.hardwareAccel->hasFocus());
+    QVERIFY(dialog.pagesFilter->text().isEmpty());
 }
 
 // EXT01/EXT03: the Extensions page over a real session-loaded

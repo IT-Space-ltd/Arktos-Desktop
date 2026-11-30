@@ -108,6 +108,9 @@ public:
     SettingsDialog(QWidget *parent = nullptr);
     ~SettingsDialog() override;
     void openAtPage(Page page);
+    // Deep-links one registered control: opens its page, expands any
+    // collapsed ancestor, scrolls it into view and focuses it.
+    bool openControl(Page page, const QString &objectName);
     // Opens the settings page in the ancestor window's Preferences
     // tab; with no BrowserMainWindow ancestor (autotests, detached
     // widgets) it is shown as a standalone modeless window so the
@@ -267,6 +270,8 @@ private:
     void populateLanguageCombo();
     void retranslate();
     void buildPageSearchIndex();
+    bool revealControl(const QString &objectName);
+    void revealBestSearchMatch();
     void stashSearchSuggestions();
     void populateEngineForm();
     void updateEngineButtonStates();

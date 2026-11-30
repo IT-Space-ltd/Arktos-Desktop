@@ -116,6 +116,7 @@
 #include "safetext.h"
 #include "scopeshortcuts.h"
 #include "scriptcontrolmanager.h"
+#include "settingscontrolregistry.h"
 #include "securestore.h"
 #include "sidebarpanel.h"
 #include "tabwidget.h"
@@ -190,6 +191,9 @@ static QString extensionsEngineScope()
         "Extensions run on %1 tabs only.")
         .arg(hosts.join(QLatin1String(", ")));
 }
+
+static int settingsControlMatchScore(
+    const SettingsControlRegistry::Entry &entry, const QStringList &terms);
 
 // MAC04: column 0 of the extensions tree carries a real QCheckBox
 // index widget (refreshExtensions).  The delegate half of that fix
@@ -357,6 +361,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
                 break;
             }
         }
+        revealBestSearchMatch();
     });
     // THEME01: the Arktos-Mobile settings look — each category glyph
     // rides a pastel circle (mobile colors.xml icon_circle_*).  The
@@ -1279,6 +1284,78 @@ void SettingsDialog::openAtPage(Page page)
     tabWidget->setCurrentIndex(int(page));
 }
 
+bool SettingsDialog::openControl(Page page, const QString &objectName)
+{
+    openAtPage(page);
+    return revealControl(objectName);
+}
+
+bool SettingsDialog::revealControl(const QString &objectName)
+{
+    QWidget *target = findChild<QWidget *>(objectName);
+    if (!target)
+        return false;
+
+    for (QWidget *walker = target; walker && walker != this;
+         walker = walker->parentWidget()) {
+        QWidget *parent = walker->parentWidget();
+        if (!parent)
+            continue;
+        QToolButton *disclosure = parent->findChild<QToolButton *>(
+            walker->objectName() + QLatin1String("Disclosure"),
+            Qt::FindDirectChildrenOnly);
+        if (disclosure && !disclosure->isChecked())
+            disclosure->setChecked(true);
+    }
+
+    if (QScrollArea *area =
+            qobject_cast<QScrollArea *>(tabWidget->currentWidget()))
+        area->ensureWidgetVisible(target, 40, 40);
+    if (target->focusProxy())
+        target->focusProxy()->setFocus(Qt::OtherFocusReason);
+    else if (target->focusPolicy() != Qt::NoFocus)
+        target->setFocus(Qt::OtherFocusReason);
+    return true;
+}
+
+void SettingsDialog::revealBestSearchMatch()
+{
+    const QStringList terms = pagesFilter->text().toLower().split(
+        QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
+    bool meaningful = false;
+    for (const QString &term : terms) {
+        if (term.size() >= 3) {
+            meaningful = true;
+            break;
+        }
+    }
+    if (!meaningful)
+        return;
+
+    const SettingsControlRegistry::Entry *best = nullptr;
+    int bestScore = -1;
+    for (const SettingsControlRegistry::Entry &entry :
+         SettingsControlRegistry::entries) {
+        const int score = settingsControlMatchScore(entry, terms);
+        if (score > bestScore) {
+            bestScore = score;
+            best = &entry;
+        }
+    }
+    if (!best || bestScore < 0)
+        return;
+
+    for (int row = 0; row < pagesList->count(); ++row) {
+        QListWidgetItem *item = pagesList->item(row);
+        if (item && item->data(Qt::UserRole).toInt() == int(best->page)
+            && !item->isHidden()) {
+            pagesList->setCurrentRow(row);
+            break;
+        }
+    }
+    revealControl(SettingsControlRegistry::objectName(*best));
+}
+
 int SettingsDialog::pageCount()
 {
     return int(SyncPage) + 1;
@@ -1305,6 +1382,42 @@ QString SettingsDialog::pageTitle(Page page)
     if (index < 0 || index >= int(sizeof(titles) / sizeof(titles[0])))
         return QString();
     return tr(titles[index]);
+}
+
+static int settingsControlMatchScore(const SettingsControlRegistry::Entry &entry,
+                                     const QStringList &terms)
+{
+    const QString label = SettingsControlRegistry::label(entry).toLower();
+    const QString group = SettingsControlRegistry::group(entry).toLower();
+    const QString keywords =
+        SettingsControlRegistry::keywords(entry).toLower();
+    const QString object =
+        SettingsControlRegistry::objectName(entry).toLower();
+    int score = 0;
+    for (const QString &term : terms) {
+        bool matched = false;
+        if (label.contains(term)) {
+            score += 100;
+            if (label.startsWith(term))
+                score += 20;
+            matched = true;
+        }
+        if (keywords.contains(term)) {
+            score += 45;
+            matched = true;
+        }
+        if (group.contains(term)) {
+            score += 25;
+            matched = true;
+        }
+        if (object.contains(term)) {
+            score += 15;
+            matched = true;
+        }
+        if (!matched)
+            return -1;
+    }
+    return score - (entry.advanced ? 2 : 0);
 }
 
 // PREFUI03: one lowercase haystack per page — its title plus every
@@ -1337,6 +1450,17 @@ void SettingsDialog::buildPageSearchIndex()
             }
             for (QLineEdit *edit : surface->findChildren<QLineEdit *>())
                 haystack += QLatin1Char(' ') + edit->placeholderText();
+        }
+        for (const SettingsControlRegistry::Entry &entry :
+             SettingsControlRegistry::entries) {
+            if (int(entry.page) != i)
+                continue;
+            haystack += QLatin1Char(' ')
+                + SettingsControlRegistry::label(entry)
+                + QLatin1Char(' ')
+                + SettingsControlRegistry::group(entry)
+                + QLatin1Char(' ')
+                + SettingsControlRegistry::keywords(entry);
         }
         haystack.remove(tagPattern);
         haystack.remove(QLatin1Char('&'));
