@@ -84,8 +84,9 @@ class SettingsDialog : public QWidget, public Ui_Settings
     Q_OBJECT
 
 public:
-    // Sidebar/stack page order — callers can deep-link a page (the
-    // toolbar search menu opens the Search page directly).
+    // Stable stack/persisted page order — callers can deep-link a page
+    // (the toolbar search menu opens the Search page directly).  The
+    // sidebar's visual order is defined separately in settings.cpp.
     enum Page {
         GeneralPage = 0,
         SearchPage,
@@ -119,9 +120,11 @@ public:
                          const QString &controlObjectName = QString());
     // CMD01: display names for the sidebar pages, kept in enum order —
     // the command palette deep-links to sections without constructing
-    // the dialog.  Must match settings.ui's pagesList order.
+    // the dialog.
     static int pageCount();
     static QString pageTitle(Page page);
+    // Sidebar row whose UserRole is `page`, or -1 when absent.
+    int rowForPage(Page page) const;
 
 signals:
     // Emitted by accept() (after the settings were applied) and by

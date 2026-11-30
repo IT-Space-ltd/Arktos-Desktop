@@ -118,6 +118,37 @@
 #include "scriptcontrolmanager.h"
 #include "settingscontrolregistry.h"
 #include "securestore.h"
+
+namespace {
+
+struct SettingsNavEntry {
+    SettingsDialog::Page page;
+    const char *iconName;
+    const char *circleColor;
+};
+
+// The enum order is the persisted stack order.  This table is the
+// sidebar's explicit visual order and icon metadata; rows carry the
+// stack index in UserRole so the two orders can diverge safely.
+constexpr SettingsNavEntry settingsNavOrder[] = {
+    {SettingsDialog::GeneralPage, "go-home", "#D7E5F8"},
+    {SettingsDialog::SearchPage, "edit-find", "#D7F8F8"},
+    {SettingsDialog::AppearancePage, "zoom-original", "#F8E0D7"},
+    {SettingsDialog::PrivacyPage, "security-high", "#D7F8E7"},
+    {SettingsDialog::TabSettingsPage, "tab-new", "#FFE2B6"},
+    {SettingsDialog::ProxyPage, "go-next", "#B2EBF2"},
+    {SettingsDialog::AutoFillPage, "user-bookmarks", "#F8D7DF"},
+    {SettingsDialog::AdvancedPage, "system-run", "#F8F3D7"},
+    {SettingsDialog::ExtensionsPage, "list-add", "#DAD7F8"},
+    {SettingsDialog::ContainersPage, "folder-new", "#EDD7F8"},
+    {SettingsDialog::DownloadsPage, "emblem-downloads", "#FFDDB0"},
+    {SettingsDialog::PerformancePage, "view-refresh", "#F2BCF8"},
+    // "network-server" resolved in no bundled set; document-revert's
+    // circular arrows are the sync metaphor the shipped art has.
+    {SettingsDialog::SyncPage, "document-revert", "#E1F5FE"},
+};
+
+} // namespace
 #include "sidebarpanel.h"
 #include "tabwidget.h"
 #include "toolbarsearch.h"
@@ -324,19 +355,22 @@ SettingsDialog::SettingsDialog(QWidget *parent)
             });
         }
 #endif
-        pagesList->addItem(tr("Sync"));
         tabWidget->addWidget(syncPage);
     }
 
-    // UIP03: Vivaldi-style sidebar navigation — pagesList rows mirror
-    // the order the QStackedWidget pages had as QTabWidget tabs, and
-    // the two stay in sync both ways so the persisted "currentTab"
-    // index keeps its old meaning.  PREFUI03: each row carries its
-    // stacked index in Qt::UserRole — the settings filter hides rows,
-    // so the row number and the page index can diverge.
-    for (int i = 0; i < pagesList->count(); ++i) {
-        if (QListWidgetItem *item = pagesList->item(i))
-            item->setData(Qt::UserRole, i);
+    // UIP03: Vivaldi-style sidebar navigation.  The stacked index is
+    // the persisted currentTab value, while settingsNavOrder owns the
+    // sidebar's visual order explicitly.  Rebuild the design-time rows
+    // from that table so row position can never be mistaken for the
+    // persisted page index.
+    pagesList->clear();
+    for (const SettingsNavEntry &entry : settingsNavOrder) {
+        QListWidgetItem *item = new QListWidgetItem(
+            pageTitle(entry.page), pagesList);
+        item->setData(Qt::UserRole, int(entry.page));
+        item->setIcon(ArktosIcon::getCircledChrome(
+            QLatin1String(entry.iconName),
+            QColor(QLatin1String(entry.circleColor))));
     }
     connect(pagesList, &QListWidget::currentRowChanged,
             this, [this](int row) {
@@ -368,41 +402,6 @@ SettingsDialog::SettingsDialog(QWidget *parent)
         }
         revealBestSearchMatch();
     });
-    // THEME01: the Arktos-Mobile settings look — each category glyph
-    // rides a pastel circle (mobile colors.xml icon_circle_*).  The
-    // glyphs are the same chrome set as before; only the backing
-    // disc is new.  The mobile repo ships no dark variants, and the
-    // engine inks the glyph against the circle, so the one palette
-    // serves light and dark chrome alike.
-    static const struct {
-        const char *iconName;
-        const char *circleColor;
-    } pageIcons[] = {
-        { "go-home",          "#D7E5F8" }, // General — blue
-        { "edit-find",        "#D7F8F8" }, // Search — cyan
-        { "zoom-original",    "#F8E0D7" }, // Appearance — peach
-        { "security-high",    "#D7F8E7" }, // Privacy — mint
-        { "tab-new",          "#FFE2B6" }, // Tab Settings — lt-amber
-        { "go-next",          "#B2EBF2" }, // Proxy — teal
-        { "user-bookmarks",   "#F8D7DF" }, // AutoFill — pink
-        { "system-run",       "#F8F3D7" }, // Advanced — yellow
-        { "list-add",         "#DAD7F8" }, // Extensions — lavender
-        { "folder-new",       "#EDD7F8" }, // Containers — purple
-        { "emblem-downloads", "#FFDDB0" }, // Downloads — amber
-        { "view-refresh",     "#F2BCF8" }, // Performance — lilac
-        // SYNC03: "network-server" resolved in NO bundled set and the
-        // row rendered blank — document-revert's circular arrows are
-        // the sync metaphor the shipped art has.
-        { "document-revert",  "#E1F5FE" }, // Sync — ice
-    };
-    for (int i = 0;
-         i < pagesList->count()
-         && i < int(sizeof(pageIcons) / sizeof(pageIcons[0])); ++i) {
-        if (QListWidgetItem *item = pagesList->item(i))
-            item->setIcon(ArktosIcon::getCircledChrome(
-                QLatin1String(pageIcons[i].iconName),
-                QColor(QLatin1String(pageIcons[i].circleColor))));
-    }
     // ICONS02: with no explicit iconSize the view paints each icon at
     // whatever nominal size the resolved asset carries — themes ship
     // mixed 16/22/32 assets, so rows render unevenly and the label
@@ -1289,6 +1288,16 @@ void SettingsDialog::openAtPage(Page page)
     // leftover filter text so the target row can't be hidden.
     pagesFilter->clear();
     tabWidget->setCurrentIndex(int(page));
+}
+
+int SettingsDialog::rowForPage(Page page) const
+{
+    for (int row = 0; row < pagesList->count(); ++row) {
+        QListWidgetItem *item = pagesList->item(row);
+        if (item && item->data(Qt::UserRole).toInt() == int(page))
+            return row;
+    }
+    return -1;
 }
 
 static void scrollAndFocusSettingsControl(QWidget *target)
