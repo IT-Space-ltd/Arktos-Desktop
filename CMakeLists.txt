@@ -272,6 +272,13 @@ target_include_directories(arktoslib PUBLIC ${CMAKE_CURRENT_BINARY_DIR})
 
 qt_add_executable(arktos src/main.cpp ${RESOURCES})
 
+# qmake capitalized the mac bundle (Arktos.app — the workflow packaging
+# and users both expect that spelling); the cmake target stays lowercase
+# for the linux binary/install rules.
+if(APPLE)
+    set_target_properties(arktos PROPERTIES OUTPUT_NAME Arktos)
+endif()
+
 target_compile_definitions(arktoslib PUBLIC
     QT_NO_CAST_FROM_ASCII
     QT_NO_CAST_TO_ASCII
