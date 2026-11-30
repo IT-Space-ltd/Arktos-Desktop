@@ -1,3 +1,10 @@
+arktos (1.4.4) unstable; urgency=medium
+
+  * App lock: PIN gate at startup + optional idle relock, Settings/Privacy.
+  * cmake is now the only build system; qmake removed entirely.
+
+ -- IT-Space <info@it-space.hu>  Mon, 30 Nov 2026 12:04:54 +0100
+
 arktos (1.4.3) unstable; urgency=medium
 
   * URL bar: clicking back into a populated address field no longer

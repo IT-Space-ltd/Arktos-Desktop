@@ -1,4 +1,10 @@
-1.4.4 (unreleased) — Modern chrome recipe
+1.4.4 — Modern chrome recipe
+- App lock: a PIN gate in Settings / Privacy can now lock the browser
+  at startup and optionally again after an idle timeout (1-240 min).
+  The gate rises before any window or profile content, so a locked
+  session is genuinely unreachable.  The salted iterated hash never
+  stores the PIN itself, and the gate is built to accept platform
+  biometrics (Touch ID / Windows Hello) as a drop-in later.
 - Controls modernized across the board, all derived from the live
   palette so light/dark/forced-scheme and the tor violet palette
   re-derive the same recipe in their own colors: the omnibox is a
