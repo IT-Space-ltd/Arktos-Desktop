@@ -352,44 +352,6 @@ jobs:
           echo VCToolsRedistDir=%VCToolsRedistDir%>> %GITHUB_ENV%
           rem cmake is the only build system.  NMake generator matches
           rem the vcvars environment this step already loaded.
-          rem TRIAGE probe: objidl.h 'string' syntax errors appeared in
-          rem the cmake build but never in qmake's — isolate whether the
-          rem runner's VS2026/SDK combination compiles a bare windows.h
-          rem TU at all (toolchain issue) or only fails under our flags.
-          echo #include ^<windows.h^> > probe.cpp
-          echo int main() { return 0; } >> probe.cpp
-          cl /c /EHsc /std:c++17 probe.cpp -o probe.obj && echo PROBE-PASS || echo PROBE-FAIL
-          rem v4: UNSILENCED + shadowing isolation.  -I paths alone
-          rem (no Qt include) — if objidl breaks, something in the Qt
-          rem include tree shadows an SDK/SAL header.
-          echo #include ^<windows.h^> > probe_i.cpp
-          echo int main() { return 0; } >> probe_i.cpp
-          cl /c /EHsc /std:c++17 -I"%QTDIR%\include" -I"%QTDIR%\include\QtCore" -I"%QTDIR%\include\QtWebEngineCore" -I"%QTDIR%\include\QtWebEngineWidgets" -I"%QTDIR%\include\QtWidgets" -I"%QTDIR%\include\QtGui" -I"%QTDIR%\include\QtNetwork" -I"%QTDIR%\include\QtWebChannel" probe_i.cpp -o probe_i.obj 2>&1 | findstr /C:"error" /C:"fatal"
-          cl /c /EHsc /std:c++17 -I"%QTDIR%\include" -I"%QTDIR%\include\QtCore" -I"%QTDIR%\include\QtWebEngineCore" -I"%QTDIR%\include\QtWebEngineWidgets" -I"%QTDIR%\include\QtWidgets" -I"%QTDIR%\include\QtGui" -I"%QTDIR%\include\QtNetwork" -I"%QTDIR%\include\QtWebChannel" probe_i.cpp -o probe_i.obj >nul 2>&1 && echo PROBE-IPATH-PASS || echo PROBE-IPATH-FAIL
-          rem v5: the qt-order probe UNSILENCED — see the real error.
-          cl /c /EHsc /std:c++17 -I"%QTDIR%\include" -I"%QTDIR%\include\QtCore" -I"%QTDIR%\include\QtWebEngineCore" -I"%QTDIR%\include\QtWebEngineWidgets" -I"%QTDIR%\include\QtWidgets" -I"%QTDIR%\include\QtGui" -I"%QTDIR%\include\QtNetwork" -I"%QTDIR%\include\QtWebChannel" probe_q.cpp -o probe_q.obj 2>&1 | findstr /C:"error" /C:"fatal" /C:"objidl"
-          rem v3 flag matrix — bare windows.h under each candidate
-          rem flag Qt6/cmake injects but qmake did not; the bare TU
-          rem compiles objidl.h too, so a failure here reproduces the
-          rem exact breakage without any project code involved.
-          cl /c /EHsc /std:c++20 probe.cpp -o p20.obj >nul 2>&1 && echo PROBE-CPP20-PASS || echo PROBE-CPP20-FAIL
-          cl /c /EHsc /std:c++17 /Zc:preprocessor probe.cpp -o pz17.obj >nul 2>&1 && echo PROBE-ZCPREP17-PASS || echo PROBE-ZCPREP17-FAIL
-          cl /c /EHsc /std:c++20 /Zc:preprocessor probe.cpp -o pz20.obj >nul 2>&1 && echo PROBE-ZCPREP20-PASS || echo PROBE-ZCPREP20-FAIL
-          cl /c /EHsc /std:c++17 /permissive- probe.cpp -o pp.obj >nul 2>&1 && echo PROBE-PERMISSIVE-PASS || echo PROBE-PERMISSIVE-FAIL
-          rem v2: the same bare TU plus the exact compile definitions
-          rem arktoslib carries — if this fails, a define is the vector.
-          cl /c /EHsc /std:c++17 -DQT_NO_CAST_FROM_ASCII -DQT_NO_CAST_TO_ASCII -DQT_STRICT_ITERATORS probe.cpp -o probe_d.obj >nul 2>&1 && echo PROBE-DEFINES-PASS || echo PROBE-DEFINES-FAIL
-          rem v3: Qt webengine headers included BEFORE windows.h, the
-          rem include order browserapplication.cpp compiles with.
-          echo #include ^<qwebengineprofile.h^> > probe_q.cpp
-          echo #include ^<windows.h^> >> probe_q.cpp
-          echo int main() { return 0; } >> probe_q.cpp
-          cl /c /EHsc /std:c++17 -I"%QTDIR%\include" -I"%QTDIR%\include\QtCore" -I"%QTDIR%\include\QtWebEngineCore" -I"%QTDIR%\include\QtWebEngineWidgets" -I"%QTDIR%\include\QtWidgets" -I"%QTDIR%\include\QtGui" probe_q.cpp -o probe_q.obj >nul 2>&1 && echo PROBE-QTORDER-PASS || echo PROBE-QTORDER-FAIL
-          rem v4: same as v3 but windows.h FIRST — isolates include order.
-          echo #include ^<windows.h^> > probe_w.cpp
-          echo #include ^<qwebengineprofile.h^> >> probe_w.cpp
-          echo int main() { return 0; } >> probe_w.cpp
-          cl /c /EHsc /std:c++17 -I"%QTDIR%\include" -I"%QTDIR%\include\QtCore" -I"%QTDIR%\include\QtWebEngineCore" -I"%QTDIR%\include\QtWebEngineWidgets" -I"%QTDIR%\include\QtWidgets" -I"%QTDIR%\include\QtGui" probe_w.cpp -o probe_w.obj >nul 2>&1 && echo PROBE-WINFIRST-PASS || echo PROBE-WINFIRST-FAIL
           cmake -S . -B build-cmake -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="%QTDIR%"
           rem Packaging only needs the app — the autotest targets aren't
           rem deployed. Build just the browser target.

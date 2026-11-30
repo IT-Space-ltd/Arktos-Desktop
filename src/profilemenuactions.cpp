@@ -17,7 +17,7 @@
  * Boston, MA  02110-1301  USA
  */
 
-#ifdef Q_OS_WIN
+#ifdef _WIN32
 #include <windows.h>
 #endif
 
