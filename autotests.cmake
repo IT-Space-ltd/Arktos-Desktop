@@ -5,12 +5,19 @@
 # which is why the suite was so heavy.  Generated from the .pro
 # inventory during the qmake removal; keep target-per-directory.
 
+# Unit tests require the AUTOTESTS-enabled configuration:
+#   cmake -B build-tests -DARKTOS_UNITTESTS=ON ...
+# That configures arktoslib itself with the AUTOTESTS define — one
+# lib, no object duplication; never use it for a release binary.
 find_package(Qt6 REQUIRED COMPONENTS Test)
 
 # helper: one qtest executable linking the application library
 function(arktos_autotest target)
     cmake_parse_arguments(ARG "NOQT" "" "SOURCES;QRC" ${ARGN})
-    qt_add_executable(${target} ${ARG_SOURCES} ${ARG_QRC})
+    # RESOURCES in-target: qrc registration objects strip out of
+    # static libs, so the suites that Q_INIT_RESOURCE(htmls/data) need
+    # them compiled directly — same pattern as the executables.
+    qt_add_executable(${target} ${ARG_SOURCES} ${ARG_QRC} ${RESOURCES})
     if(ARG_NOQT)
         # freestanding C probes — no Qt, no arktoslib
     else()

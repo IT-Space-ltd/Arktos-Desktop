@@ -222,7 +222,7 @@ set(SOURCES
     src/webview.cpp
     src/webviewcontroller.cpp
     src/webviewsearch.cpp
-    /home/szefi/Documents/Github/Arktos/Arktos-Desktop/tools/htmlToXBel/converter.cpp
+    tools/htmlToXBel/converter.cpp
 )
 
 set(RESOURCES
@@ -387,8 +387,15 @@ qt_add_executable(arktos-smoketests
 target_link_libraries(arktos-smoketests PRIVATE arktoslib)
 
 # ---- qtest unit suites (migrated from qmake .pro files) ----
-include(CTest)
-include(${CMAKE_CURRENT_SOURCE_DIR}/autotests.cmake)
+# Opt-in configuration: AUTOTESTS unlocks test hooks in library code,
+# so it must NEVER be used for release builds.  The default build —
+# including all CI packaging — leaves it off and skips the suites.
+option(ARKTOS_UNITTESTS "Build qtest suites with AUTOTESTS-enabled library" OFF)
+if(ARKTOS_UNITTESTS)
+    target_compile_definitions(arktoslib PUBLIC AUTOTESTS)
+    include(CTest)
+    include(${CMAKE_CURRENT_SOURCE_DIR}/autotests.cmake)
+endif()
 
 # ---- install rules (replicating the qmake INSTALLS inventory) ----
 include(GNUInstallDirs)
