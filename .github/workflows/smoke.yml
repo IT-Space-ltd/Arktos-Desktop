@@ -79,7 +79,6 @@ jobs:
           set -o pipefail
           # mode|timeout pairs — serial execution, bounded memory
           SMOKE_SET="
-          --vault-smoke|300
           --sandbox-smoke|300
           --engine-smoke|600
           --startpage-smoke|600
@@ -88,6 +87,24 @@ jobs:
           --icons-smoke|600
           "
           failures=0
+          # vault is multi-invocation BY DESIGN: the seed leg provisions
+          # the vault in one process, the checker verifies it in the
+          # next — they must share one smoke store.  A bare
+          # --vault-smoke without the seed is a guaranteed failure.
+          echo "=== --vault-smoke-seed + --vault-smoke (timeout 300s)"
+          rm -rf /tmp/arktos-vault-store
+          if xvfb-run -a env ARKTOS_SMOKE_STORE=/tmp/arktos-vault-store \
+                timeout 300 ./build-cmake/arktos-smoketests --vault-smoke-seed \
+                > /tmp/smoke-vault-seed.log 2>&1 \
+             && xvfb-run -a env ARKTOS_SMOKE_STORE=/tmp/arktos-vault-store \
+                timeout 300 ./build-cmake/arktos-smoketests --vault-smoke \
+                > /tmp/smoke-vault.log 2>&1; then
+            echo "PASS --vault-smoke"
+          else
+            echo "FAIL --vault-smoke — tail:"
+            tail -30 /tmp/smoke-vault-seed.log /tmp/smoke-vault.log
+            failures=$((failures + 1))
+          fi
           for entry in $SMOKE_SET; do
             mode="${entry%%|*}"
             limit="${entry##*|}"
