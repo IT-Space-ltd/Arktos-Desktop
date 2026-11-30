@@ -3433,7 +3433,8 @@ void BrowserMainWindow::preferences()
     showSettingsPage();
 }
 
-void BrowserMainWindow::showSettingsPage(int page)
+void BrowserMainWindow::showSettingsPage(int page,
+                                         const QString &controlObjectName)
 {
     // PREFS01: Preferences is a tab, not a modal dialog — one per
     // window.  A second invocation focuses the existing tab instead
@@ -3457,10 +3458,16 @@ void BrowserMainWindow::showSettingsPage(int page)
         m_tabWidget->addWidgetTab(settings, tr("Preferences"),
                                   ArktosIcon::getChrome(QLatin1String("preferences-system")));
     }
-    if (page >= 0)
+    if (page >= 0 && controlObjectName.isEmpty())
         settings->openAtPage(SettingsDialog::Page(page));
     m_tabWidget->setCurrentWidget(settings);
-    settings->setFocus();
+    bool controlRevealed = false;
+    if (page >= 0 && !controlObjectName.isEmpty()) {
+        controlRevealed = settings->openControl(
+            SettingsDialog::Page(page), controlObjectName);
+    }
+    if (!controlRevealed)
+        settings->setFocus();
 }
 
 void BrowserMainWindow::showHistoryPage()

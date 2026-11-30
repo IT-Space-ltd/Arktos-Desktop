@@ -167,7 +167,9 @@ public slots:
     // PREFS01: opens the window's single Preferences tab, focusing the
     // existing one on repeat calls.  page is a SettingsDialog::Page
     // index that deep-links a section; -1 keeps the persisted page.
-    void showSettingsPage(int page = -1);
+    // controlObjectName optionally deep-links one registered control.
+    void showSettingsPage(int page = -1,
+                          const QString &controlObjectName = QString());
     // HIST02: opens the window's single History tab, focusing the
     // existing one on repeat calls — the same pattern as
     // showSettingsPage() above.

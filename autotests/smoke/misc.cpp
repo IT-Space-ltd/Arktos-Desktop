@@ -1683,7 +1683,29 @@ int paletteSmokeSmoke(const QStringList &args, BrowserApplication &application)
                      == int(SettingsDialog::PrivacyPage),
           "settings page deep-link opens the Preferences tab");
 
-    // 8. Keyboard: Down moves the selection, Return executes the
+    // 8. Individual settings controls are palette items too: the
+    //    WebRTC row opens Privacy, expands its collapsed hardening
+    //    section and focuses the exact checkbox.
+    palette->openPalette();
+    palette->setQuery(QLatin1String("webrtc"));
+    const int webrtcRow =
+        findRow(QLatin1String("Preferences: Prevent WebRTC IP leaks"));
+    check(webrtcRow >= 0,
+          "'webrtc' query finds the control-level settings row");
+    if (webrtcRow >= 0) {
+        palette->executeRow(webrtcRow);
+        pump();
+    }
+    check(settingsTab && tabWidget->currentWidget() == settingsTab
+              && settingsTab->tabWidget->currentIndex()
+                     == int(SettingsDialog::PrivacyPage),
+          "settings control deep-link opens Privacy");
+    check(settingsTab && !settingsTab->hardeningGroupBox->isHidden(),
+          "settings control deep-link expands the collapsed section");
+    check(settingsTab && settingsTab->webrtcProtection->hasFocus(),
+          "settings control deep-link focuses the control");
+
+    // 9. Keyboard: Down moves the selection, Return executes the
     //    current row, Escape dismisses.  Events go through
     //    sendEvent so the line edit's installed filter sees them.
     palette->openPalette();
@@ -1700,7 +1722,7 @@ int paletteSmokeSmoke(const QStringList &args, BrowserApplication &application)
     pump();
     check(!palette->isVisible(), "escape dismisses");
 
-    // 9. The MRU recorded the executions.
+    // 10. The MRU recorded the executions.
     check(!CommandPalette::mruIds().isEmpty(),
           "executions recorded in MRU");
 

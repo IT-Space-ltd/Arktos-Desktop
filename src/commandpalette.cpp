@@ -26,6 +26,7 @@
 #include "browserapplication.h"
 #include "browsermainwindow.h"
 #include "settings.h"
+#include "settingscontrolregistry.h"
 #include "tabbar.h"
 #include "tabwidget.h"
 #include "webview.h"
@@ -433,6 +434,31 @@ void CommandPalette::collectSettingsPages()
     }
 }
 
+void CommandPalette::collectSettingsControls()
+{
+    for (const SettingsControlRegistry::Entry &entry :
+         SettingsControlRegistry::entries) {
+        const QString label = SettingsControlRegistry::label(entry);
+        const QString group = SettingsControlRegistry::group(entry);
+        const QString page = SettingsDialog::pageTitle(entry.page);
+        Item item;
+        item.text = tr("Preferences: %1").arg(label);
+        item.category = tr("Settings", "command-palette item kind");
+        item.hint = group.isEmpty() ? page
+            : page + QStringLiteral(" › ") + group;
+        item.matchText = item.text
+            + QLatin1String(" settings preferences options control ")
+            + page + QLatin1Char(' ') + group + QLatin1Char(' ')
+            + SettingsControlRegistry::keywords(entry) + QLatin1Char(' ')
+            + SettingsControlRegistry::objectName(entry);
+        item.id = QLatin1String("prefctl:")
+            + SettingsControlRegistry::objectName(entry);
+        item.settingsPage = int(entry.page);
+        item.settingsControl = SettingsControlRegistry::objectName(entry);
+        m_items.append(item);
+    }
+}
+
 void CommandPalette::rebuild()
 {
     m_items.clear();
@@ -444,6 +470,7 @@ void CommandPalette::rebuild()
     collectTabs();
     collectBookmarks(BookmarksManager::instance()->bookmarks());
     collectSettingsPages();
+    collectSettingsControls();
 }
 
 void CommandPalette::refilter()
@@ -588,9 +615,13 @@ void CommandPalette::executeItem(const Item &item)
     recordMru(item.id);
     // Let the popup finish closing before the payload runs — several
     // commands (Private Browsing, Clear Private Data, Preferences)
-    // exec() modal dialogs.
+    // exec() modal dialogs.  The input must not keep ownership of
+    // keyboard focus after the popup hides (offscreen platforms do not
+    // always hand it back themselves).
+    m_edit->clearFocus();
     hide();
     BrowserMainWindow *window = m_window;
+    window->activateWindow();
     QTimer::singleShot(0, window, [window, item]() {
         if (item.action) {
             item.action->trigger();
@@ -609,7 +640,8 @@ void CommandPalette::executeItem(const Item &item)
         } else if (!item.url.isEmpty()) {
             window->tabWidget()->loadUrlFromUser(item.url, item.text);
         } else if (item.settingsPage >= 0) {
-            window->showSettingsPage(item.settingsPage);
+            window->showSettingsPage(item.settingsPage,
+                                     item.settingsControl);
         }
     });
 }

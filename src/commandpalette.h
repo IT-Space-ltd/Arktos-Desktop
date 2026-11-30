@@ -102,6 +102,7 @@ private:
         QPointer<WebView> view;
         QUrl url;
         int settingsPage = -1;
+        QString settingsControl;
     };
 
     void open(Mode mode);
@@ -112,6 +113,7 @@ private:
     void collectTabs();
     void collectBookmarks(BookmarkNode *node);
     void collectSettingsPages();
+    void collectSettingsControls();
     void refilter();
     void executeItem(QListWidgetItem *item);
     void executeItem(const Item &item);

@@ -156,6 +156,7 @@
 #include <qstandardpaths.h>
 #include <qstyle.h>
 #include <qtabwidget.h>
+#include <qtimer.h>
 #include <qfiledialog.h>
 #include <qheaderview.h>
 #include <qpainter.h>
@@ -1284,6 +1285,23 @@ void SettingsDialog::openAtPage(Page page)
     tabWidget->setCurrentIndex(int(page));
 }
 
+static void scrollAndFocusSettingsControl(QWidget *target)
+{
+    if (!target)
+        return;
+    for (QWidget *walker = target->parentWidget(); walker;
+         walker = walker->parentWidget()) {
+        if (QScrollArea *area = qobject_cast<QScrollArea *>(walker)) {
+            area->ensureWidgetVisible(target, 40, 40);
+            break;
+        }
+    }
+    if (target->focusProxy())
+        target->focusProxy()->setFocus(Qt::OtherFocusReason);
+    else if (target->focusPolicy() != Qt::NoFocus)
+        target->setFocus(Qt::OtherFocusReason);
+}
+
 bool SettingsDialog::openControl(Page page, const QString &objectName)
 {
     openAtPage(page);
@@ -1308,13 +1326,10 @@ bool SettingsDialog::revealControl(const QString &objectName)
             disclosure->setChecked(true);
     }
 
-    if (QScrollArea *area =
-            qobject_cast<QScrollArea *>(tabWidget->currentWidget()))
-        area->ensureWidgetVisible(target, 40, 40);
-    if (target->focusProxy())
-        target->focusProxy()->setFocus(Qt::OtherFocusReason);
-    else if (target->focusPolicy() != Qt::NoFocus)
-        target->setFocus(Qt::OtherFocusReason);
+    scrollAndFocusSettingsControl(target);
+    QTimer::singleShot(0, target, [target]() {
+        scrollAndFocusSettingsControl(target);
+    });
     return true;
 }
 
