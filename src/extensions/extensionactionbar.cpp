@@ -680,29 +680,62 @@ void ExtensionActionBar::openPopup(const QString &id, const QUrl &popupUrl,
         // box of every descendant keeps true geometry regardless of
         // ancestor clips, so the honest document extent is the
         // farthest descendant edge — walk a bounded set of them.
+        // BW26: the measure split into overflow vs extent.  The
+        // pre-1.4.5 loop resized toward the farthest descendant
+        // edge unconditionally — a circular input: for any document
+        // that fills the viewport (width:100% designs) the edges
+        // ride the window width itself, so every measure made the
+        // bubble wider still — the ratcheted oversize popup of the
+        // field report, with the content then centering into the
+        // dead space and clipping at the far edge.  The honest
+        // signals are disjoint:
+        //   overflow — some laid-out box ends PAST the viewport:
+        //     the content genuinely does not fit, grow toward the
+        //     farthest edge.  Positions inside the viewport never
+        //     justify growth, which kills the circularity.
+        //   extent — nothing overflows: the farthest edge is the
+        //     shrink estimate.  It overestimates for centered
+        //     content (safe — the bubble just stays a little wide)
+        //     and is exact for the usual left-aligned popup.
+        // Nested clips (MAC12/MAC17) still report truth here: a
+        // clipped descendant's rect keeps its real layout position,
+        // so overflow inside a clipped container still reads as
+        // overflow.
         pageGuard->runJavaScript(
             QStringLiteral("(function(){"
+                           "if(window.scrollX||window.scrollY)"
+                           "window.scrollTo(0,0);"
+                           "var iw=window.innerWidth,ih=window.innerHeight;"
                            "var de=document.documentElement;"
                            "var db=document.body;"
-                           "var w=de?de.scrollWidth:0;"
-                           "var h=de?de.scrollHeight:0;"
+                           "var mr=0,mb=0;"
                            "if(db){var r=db.getBoundingClientRect();"
-                           "w=Math.max(w,db.scrollWidth,Math.ceil(r.right));"
-                           "h=Math.max(h,db.scrollHeight,Math.ceil(r.bottom));"
+                           "mr=Math.ceil(r.right);mb=Math.ceil(r.bottom);"
                            "var all=db.querySelectorAll('*');"
                            "var n=Math.min(all.length,400);"
                            "for(var i=0;i<n;i++){"
                            "var e=all[i].getBoundingClientRect();"
-                           "w=Math.max(w,Math.ceil(e.right));"
-                           "h=Math.max(h,Math.ceil(e.bottom));"
-                           "}}"
-                           "return [w,h];})()"),
+                           "if(e.width||e.height){"
+                           "mr=Math.max(mr,Math.ceil(e.right));"
+                           "mb=Math.max(mb,Math.ceil(e.bottom));"
+                           "}}}"
+                           "var deW=de?de.scrollWidth:0;"
+                           "var deH=de?de.scrollHeight:0;"
+                           "return [iw,ih,mr,mb,deW,deH];})()"),
             [popupGuard, anchorGuard, hostGuard,
              popupBounds, placePopup](const QVariant &result) {
                 if (!popupGuard || !hostGuard)
                     return;
-                const QVariantList size = result.toList();
-                if (size.size() != 2)
+                const QVariantList m = result.toList();
+                if (m.size() != 6)
+                    return;
+                const int iw = m.at(0).toInt();
+                const int ih = m.at(1).toInt();
+                const int farR = m.at(2).toInt();
+                const int farB = m.at(3).toInt();
+                const int deW = m.at(4).toInt();
+                const int deH = m.at(5).toInt();
+                if (iw <= 0 || ih <= 0)
                     return;
                 // Chrome caps the bubble at 800x600 — our overlay may
                 // grow to 800 tall when the host window has room, so a
@@ -712,9 +745,35 @@ void ExtensionActionBar::openPopup(const QString &id, const QUrl &popupUrl,
                 const QRect bounds = popupBounds(hostGuard);
                 const int maxW = qBound(280, bounds.width() - 24, 800);
                 const int maxH = qBound(120, bounds.height() - 24, 800);
-                popupGuard->resize(
-                    qBound(280, size.at(0).toInt() + 24, maxW),
-                    qBound(120, size.at(1).toInt() + 24, maxH));
+                const QSize cur = popupGuard->size();
+                // Growth: only genuine overflow — a laid-out edge
+                // past the viewport or a scroll size larger than it
+                // (the +1 epsilon keeps sub-pixel rounding from
+                // oscillating).  The growth target is the overflow
+                // extent itself plus slack.
+                // Shrink: nothing overflows and the content extent
+                // sits well inside the window — an overestimate for
+                // centered content (safe) and exact for the usual
+                // left-aligned popup.  The 8px deadband stops
+                // shrink/grow oscillation.
+                int targetW = cur.width();
+                int targetH = cur.height();
+                const bool xOverflow = farR > iw + 1 || deW > iw + 1;
+                const bool yOverflow = farB > ih + 1 || deH > ih + 1;
+                if (xOverflow)
+                    targetW = qMax(farR, deW) + 24;
+                else if (farR > 0 && farR + 24 < cur.width() - 8)
+                    targetW = farR + 24;
+                if (yOverflow)
+                    targetH = qMax(farB, deH) + 24;
+                else if (farB > 0 && farB + 24 < cur.height() - 8)
+                    targetH = farB + 24;
+                const int finalW = qBound(280, targetW, maxW);
+                const int finalH = qBound(120, targetH, maxH);
+                if (qAbs(finalW - cur.width()) > 8
+                        || qAbs(finalH - cur.height()) > 8) {
+                    popupGuard->resize(finalW, finalH);
+                }
                 placePopup(popupGuard, anchorGuard, hostGuard);
             });
     };

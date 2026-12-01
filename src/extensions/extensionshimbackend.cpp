@@ -3191,23 +3191,31 @@ QJsonObject ExtensionShimBackend::invokeAction(const QString &method,
         // member can't half-commit an override.
         QMap<int, QString> paths;
         QMap<int, QImage> images;
-        const auto cleanPath = [](const QString &rel) {
+        // Chrome resolves details.path against the extension root
+        // whether or not the spelling carries a leading slash —
+        // Bitwarden's state icons are all '/images/icon19*.png' —
+        // so a leading '/' is normalized away, not rejected.  The
+        // remaining hygiene is unchanged: no scheme-ish colons, no
+        // '..' segments, no network-path '//' escape.
+        const auto cleanPath = [](QString &rel) {
+            while (rel.startsWith(QLatin1Char('/')))
+                rel = rel.mid(1);
             return !rel.isEmpty()
-                && !rel.startsWith(QLatin1Char('/'))
                 && !rel.contains(QLatin1Char(':'))
                 && !rel.split(QLatin1Char('/'))
                         .contains(QStringLiteral(".."));
         };
         const QJsonValue path = args.value(QStringLiteral("path"));
         if (path.isString()) {
-            if (!cleanPath(path.toString()))
+            QString rel = path.toString();
+            if (!cleanPath(rel))
                 return errReply(QStringLiteral("invalid-path"));
-            paths.insert(0, path.toString());
+            paths.insert(0, rel);
         } else if (path.isObject()) {
             const QJsonObject map = path.toObject();
             for (auto it = map.constBegin(); it != map.constEnd();
                  ++it) {
-                const QString rel = it.value().toString();
+                QString rel = it.value().toString();
                 if (!cleanPath(rel))
                     return errReply(QStringLiteral("invalid-path"));
                 paths.insert(it.key().toInt(), rel);
