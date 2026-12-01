@@ -69,3 +69,33 @@ MACOSX_PACKAGE_LOCATION Resources, MACOSX_BUNDLE_ICON_FILE, and
 MACOSX_BUNDLE_INFO_PLIST pointing at a configure_file-substituted copy
 of BuildProcess/Info_mac.plist (its @ICON@/@EXECUTABLE@ placeholders
 were qmake substitutions — cmake does not know them).
+
+## Open extension issues found in the 1.4.5 cycle (handoff)
+- DUPLICATE ACTION BUTTONS (user-reported: 5 Bitwarden icons in the
+  toolbar): the engine reports multiple loaded+enabled entries.  Root
+  mechanism (high confidence, unverified): extension ids are
+  PATH-DERIVED for keyless unpacked extensions — installExtension
+  derives the id from the STAGED source path, but
+  ExtensionManager::reloadExtension unload+loads info.path() (the
+  profile Extensions-dir copy), whose path derives a DIFFERENT id.
+  Every doctoring-triggered reload can therefore spawn an additional
+  loaded instance instead of replacing the original.  The BW27
+  use_dynamic_url strip made this fire on the first 1.4.5 boot for
+  1.4.4-era installs.  Fix direction: reload must reuse the engine's
+  own entry for the installed id (or re-install/re-enable in place),
+  never loadExtension-by-path for an installed extension; also add a
+  startup reconciliation that uninstalls entries whose ids duplicate
+  the same extension path or whose paths no longer exist (the user's
+  dev profile carries 79 tombstone entries in user_prefs.json —
+  harmless fragments with only disable_reasons, but duplicates with
+  live paths render real buttons).
+- extensionRuntimeLifecycle FAILS consistently (pre-existing, NOT an
+  EXT28 regression): the version-bump step rewrites the fixture in
+  place, but the engine loads the STAGED copy, and the re-enable path
+  never re-runs hostedEnginePath — the staged copy keeps version 1.0,
+  so no update is detected.  Fix direction: setExtensionEnabled (or
+  the enable funnel) must refresh staged trees when the source
+  declared manifest changed.
+- extensionCommands / full-suite rc=139: teardown segfault AFTER the
+  test function completes — the known QtWebEngine teardown flake
+  family (same as icons-smoke); assertions pass.
