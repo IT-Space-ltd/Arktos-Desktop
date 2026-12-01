@@ -62,6 +62,7 @@
 
 #include <qwebengineextensionmanager.h>
 
+#include <algorithm>
 #include <memory>
 
 #if QT_CONFIG(webengine_extensions)
@@ -519,6 +520,7 @@ void ExtensionManager::installOnProfile(QWebEngineProfile *profile)
             }
         }
         m_tamperedIds.remove(plain.id);
+        m_reconcileUninstalling.remove(plain.id);
         // EXT12: its health verdict too.
         m_healthVerdicts.remove(plain.id);
         m_healthDetails.remove(plain.id);
@@ -823,6 +825,7 @@ void ExtensionManager::reloadExtension(const QString &id)
         const QWebEngineExtensionInfo info = findById(extensions, id);
         if (!info.id().isEmpty() && !info.path().isEmpty()) {
             const QString path = info.path();
+            refreshStagedExtensionTree(path, true);
             // unload+load IS Chrome's runtime.reload.  The engine
             // applies unload asynchronously — re-load the same path
             // once THIS extension's unloadFinished lands.  The same
@@ -926,6 +929,10 @@ void ExtensionManager::setExtensionEnabled(const QString &id, bool enabled)
             }
             if (enabled)
                 s_extensionEnabledThisSession = true;
+            if (enabled && refreshStagedExtensionTree(info.path())) {
+                reloadExtension(id);
+                return;
+            }
             extensions->setExtensionEnabled(info, enabled);
             // Qt exposes no enabledChanged signal — poll briefly until
             // the engine reports the new state (or the extension
@@ -1431,6 +1438,13 @@ QString extensionDirFor(const QString &path)
     return QString();
 }
 
+QString normalizedFsPath(const QString &path)
+{
+    const QString clean = QDir::cleanPath(QFileInfo(path).absoluteFilePath());
+    const QString canonical = QFileInfo(clean).canonicalFilePath();
+    return canonical.isEmpty() ? clean : canonical;
+}
+
 QByteArray manifestFileBytes(const QString &dirPath)
 {
     QFile file(dirPath + QLatin1String("/manifest.json"));
@@ -1712,8 +1726,11 @@ static QString stageDoctoredExtension(const QString &sourceDir)
     const QString staged = extensionStagingRoot() + QLatin1String("/ext-")
         + QString::fromLatin1(QCryptographicHash::hash(
             src.toUtf8(), QCryptographicHash::Sha256).toHex()).left(32);
-    QDir(staged).removeRecursively();
-    if (!QDir().mkpath(staged))
+    const QString temporary = staged + QLatin1String(".tmp");
+    const QString backup = staged + QLatin1String(".old");
+    QDir(temporary).removeRecursively();
+    QDir(backup).removeRecursively();
+    if (!QDir().mkpath(temporary))
         return QString();
     bool ok = true;
     QDirIterator it(src,
@@ -1723,14 +1740,35 @@ static QString stageDoctoredExtension(const QString &sourceDir)
     while (it.hasNext() && ok) {
         const QString from = it.next();
         const QString to =
-            staged + QLatin1Char('/') + srcDir.relativeFilePath(from);
+            temporary + QLatin1Char('/') + srcDir.relativeFilePath(from);
         QFileInfo(to).absoluteDir().mkpath(QStringLiteral("."));
         ok = QFile::copy(from, to);
     }
-    if (!ok || !doctorExtensionDir(staged)) {
-        QDir(staged).removeRecursively();
+    bool doctored = false;
+    if (ok) {
+        doctored = doctorExtensionDir(temporary);
+        if (!doctored) {
+            const ExtensionManager::Manifest copied =
+                ExtensionManager::inspectManifest(temporary);
+            ok = copied.valid && copied.backgroundScripts.isEmpty();
+        }
+    }
+    if (!ok) {
+        QDir(temporary).removeRecursively();
         return QString();
     }
+    const bool hadStaged = QFileInfo::exists(staged);
+    if (hadStaged && !QDir().rename(staged, backup)) {
+        QDir(temporary).removeRecursively();
+        return QString();
+    }
+    if (!QDir().rename(temporary, staged)) {
+        if (hadStaged)
+            QDir().rename(backup, staged);
+        QDir(temporary).removeRecursively();
+        return QString();
+    }
+    QDir(backup).removeRecursively();
     return staged;
 }
 
@@ -1795,10 +1833,9 @@ QString ExtensionManager::hostedEnginePath(const QString &path)
     QString sourceDir = extensionDirFor(path);
     bool oursInPlace = false;
     if (!sourceDir.isEmpty()) {
-        // A reload of an installed dir — doctor in place so the
-        // reload keeps its installed path (and id).
-        if (managedExtensionDir(sourceDir)
-                && !sourceDir.startsWith(extensionStagingRoot()))
+        // A reload of a managed dir — doctor in place so the reload
+        // keeps its engine-visible path (and id).
+        if (managedExtensionDir(sourceDir))
             oursInPlace = true;
     } else if (info.isFile()
                && info.suffix().compare(
@@ -1824,9 +1861,48 @@ QString ExtensionManager::hostedEnginePath(const QString &path)
     if (oursInPlace)
         return doctorExtensionDir(sourceDir) ? sourceDir : path;
     const QString staged = stageDoctoredExtension(sourceDir);
+    if (!staged.isEmpty())
+        m_stagedSourcePaths.insert(normalizedFsPath(staged),
+                                   normalizedFsPath(sourceDir));
     return staged.isEmpty() ? path : staged;
 #else
     return path;
+#endif
+}
+
+bool ExtensionManager::refreshStagedExtensionTree(const QString &enginePath,
+                                                  bool force)
+{
+#if QT_CONFIG(webengine_extensions)
+    const QString engineDir = extensionDirFor(enginePath);
+    if (engineDir.isEmpty())
+        return false;
+    const QString staging = normalizedFsPath(extensionStagingRoot());
+    const QString normalizedEngine = normalizedFsPath(engineDir);
+    if (normalizedEngine != staging
+            && !normalizedEngine.startsWith(staging + QLatin1Char('/')))
+        return false;
+    const QString source = m_stagedSourcePaths.value(normalizedEngine);
+    if (source.isEmpty())
+        return false;
+    const QByteArray sourceManifest = manifestFileBytes(source);
+    if (sourceManifest.isEmpty())
+        return false;
+    QByteArray stagedManifest = declaredManifestBytes(engineDir);
+    if (stagedManifest.isEmpty())
+        stagedManifest = manifestFileBytes(engineDir);
+    if (!force && sourceManifest == stagedManifest)
+        return false;
+    const QString staged = stageDoctoredExtension(source);
+    if (staged.isEmpty())
+        return false;
+    m_stagedSourcePaths.insert(normalizedFsPath(staged),
+                               normalizedFsPath(source));
+    return normalizedFsPath(staged) == normalizedEngine;
+#else
+    Q_UNUSED(enginePath);
+    Q_UNUSED(force);
+    return false;
 #endif
 }
 
@@ -2169,6 +2245,145 @@ QByteArray ExtensionManager::extensionTreeHash(const QString &dirPath)
     return hash.result().toHex();
 }
 
+QByteArray ExtensionManager::extensionDedupHash(const QString &dirPath)
+{
+    const QDir dir(dirPath);
+    if (!dir.exists())
+        return QByteArray();
+    QDirIterator it(dirPath,
+        QDir::Files | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System,
+        QDirIterator::Subdirectories);
+    QStringList relPaths;
+    while (it.hasNext())
+        relPaths.append(dir.relativeFilePath(it.next()));
+    relPaths.sort();
+    const QByteArray declared = declaredManifestBytes(dirPath);
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    for (const QString &rel : relPaths) {
+        if (rel == QLatin1String(kHostedBgMarker)
+                || rel == QLatin1String(kDeclaredManifestName))
+            continue;
+        hash.addData(rel.toUtf8());
+        hash.addData(QByteArrayView("\0", 1));
+        if (rel == QLatin1String("manifest.json") && !declared.isEmpty()) {
+            hash.addData(declared);
+        } else {
+            QFile file(dir.absoluteFilePath(rel));
+            if (file.open(QIODevice::ReadOnly)) {
+                while (!file.atEnd())
+                    hash.addData(file.read(64 * 1024));
+            }
+        }
+        hash.addData(QByteArrayView("\0", 1));
+    }
+    return hash.result().toHex();
+}
+
+bool ExtensionManager::reconcileInstalledExtensions(QWebEngineProfile *profile)
+{
+#if QT_CONFIG(webengine_extensions)
+    if (!profile || profile->isOffTheRecord())
+        return false;
+    QWebEngineExtensionManager *extensions = profile->extensionManager();
+    if (!extensions)
+        return false;
+
+    bool removalsDispatched = false;
+    const QList<QWebEngineExtensionInfo> list = extensions->extensions();
+    struct Row {
+        QWebEngineExtensionInfo info;
+        QByteArray hash;
+        QString version;
+        bool wantedEnabled = false;
+        bool hasStorage = false;
+        qint64 storageMtime = 0;
+    };
+    QHash<QByteArray, QList<Row>> groups;
+    ProfileSettings settings(BrowserProfile::profileIdFor(profile));
+    const QString storage = profile->storageName();
+
+    for (const QWebEngineExtensionInfo &info : list) {
+        if (info.path().isEmpty() || !info.isInstalled()
+                || m_reconcileUninstalling.contains(info.id()))
+            continue;
+        const ExtensionInfo plain = infoFrom(info);
+        if (plain.builtin)
+            continue;
+        if (!QFileInfo::exists(info.path())) {
+            qWarning() << "ExtensionManager: unloading extension entry"
+                       << "whose path no longer exists" << info.path();
+            // Qt enumerates installed extensions from the install-dir
+            // children at startup, so a missing tree cannot resurrect
+            // next launch.  unload is also the only operation that can
+            // succeed here: the installer validates DirectoryExists()
+            // before uninstalling and rejects an already-missing tree.
+            extensions->unloadExtension(info);
+            removalsDispatched = true;
+            continue;
+        }
+        const QByteArray hash = extensionDedupHash(info.path());
+        if (hash.isEmpty())
+            continue;
+        Row row;
+        row.info = info;
+        row.hash = hash;
+        row.version = inspectDeclaredManifest(info.path()).version;
+        row.wantedEnabled = info.isEnabled()
+            || settings.value(enabledSettingsKey(storage, info.id()),
+                              false).toBool();
+        const QFileInfo storageDir(
+            profile->persistentStoragePath()
+            + QLatin1String("/Local Extension Settings/") + info.id());
+        row.hasStorage = storageDir.exists();
+        row.storageMtime = storageDir.exists()
+            ? storageDir.lastModified().toMSecsSinceEpoch() : 0;
+        groups[hash].append(row);
+    }
+
+    for (auto it = groups.begin(); it != groups.end(); ++it) {
+        QList<Row> rows = it.value();
+        if (rows.size() < 2)
+            continue;
+        std::sort(rows.begin(), rows.end(), [](const Row &a, const Row &b) {
+            if (a.wantedEnabled != b.wantedEnabled)
+                return a.wantedEnabled;
+            if (a.hasStorage != b.hasStorage)
+                return a.hasStorage;
+            if (a.storageMtime != b.storageMtime)
+                return a.storageMtime > b.storageMtime;
+            const int versionOrder = compareVersions(a.version, b.version);
+            if (versionOrder != 0)
+                return versionOrder > 0;
+            return a.info.path() < b.info.path();
+        });
+        bool anyWantedEnabled = false;
+        for (const Row &row : rows)
+            anyWantedEnabled = anyWantedEnabled || row.wantedEnabled;
+        const Row winner = rows.first();
+        if (anyWantedEnabled) {
+            settings.setValue(enabledSettingsKey(storage, winner.info.id()),
+                              true);
+            if (!winner.info.isEnabled()) {
+                s_extensionEnabledThisSession = true;
+                extensions->setExtensionEnabled(winner.info, true);
+            }
+        }
+        for (int i = 1; i < rows.size(); ++i) {
+            m_reconcileUninstalling.insert(rows.at(i).info.id());
+            qWarning() << "ExtensionManager: removing duplicate extension copy"
+                       << rows.at(i).info.path()
+                       << "keeping" << winner.info.path();
+            extensions->uninstallExtension(rows.at(i).info);
+            removalsDispatched = true;
+        }
+    }
+    return removalsDispatched;
+#else
+    Q_UNUSED(profile);
+    return false;
+#endif
+}
+
 void ExtensionManager::pinInstalledExtension(QWebEngineProfile *profile,
                                              const ExtensionInfo &info)
 {
@@ -2198,12 +2413,32 @@ void ExtensionManager::scheduleIntegritySweep(QWebEngineProfile *profile,
         // asynchronously — when the install dir holds entries the
         // list will catch up, so retry briefly instead of sweeping a
         // not-yet-populated view and calling a tampered tree clean.
-        if (attempt < 20 && extensions
-                && extensions->extensions().isEmpty()
-                && !QDir(extensions->installPath()).entryList(
-                        QDir::Dirs | QDir::NoDotAndDotDot).isEmpty()) {
-            scheduleIntegritySweep(guard, attempt + 1);
-            return;
+        if (attempt < 20 && extensions) {
+            // Chromium enumerates installs one loadFinished at a time.
+            // Waiting only while the list is completely empty can sweep
+            // after the first entry and miss duplicate copies still
+            // being enumerated; wait until every manifest-bearing
+            // direct child of the install dir has had the chance to
+            // appear as an installed row.
+            int expectedInstalls = 0;
+            const QDir installDir(extensions->installPath());
+            const QFileInfoList children = installDir.entryInfoList(
+                QDir::Dirs | QDir::NoDotAndDotDot);
+            for (const QFileInfo &child : children) {
+                if (QFileInfo::exists(child.absoluteFilePath()
+                                      + QLatin1String("/manifest.json")))
+                    ++expectedInstalls;
+            }
+            int installedRows = 0;
+            for (const QWebEngineExtensionInfo &info
+                 : extensions->extensions()) {
+                if (info.isInstalled())
+                    ++installedRows;
+            }
+            if (installedRows < expectedInstalls) {
+                scheduleIntegritySweep(guard, attempt + 1);
+                return;
+            }
         }
 #endif
         verifyInstalledIntegrity(guard);
@@ -2218,6 +2453,14 @@ void ExtensionManager::verifyInstalledIntegrity(QWebEngineProfile *profile)
     QWebEngineExtensionManager *extensions = profile->extensionManager();
     if (!extensions)
         return;
+    if (reconcileInstalledExtensions(profile)) {
+        const QPointer<QWebEngineProfile> guard(profile);
+        QTimer::singleShot(750, this, [this, guard]() {
+            if (guard)
+                verifyInstalledIntegrity(guard);
+        });
+        return;
+    }
     const QString storage = profile->storageName();
     const QList<QWebEngineExtensionInfo> list = extensions->extensions();
     for (const QWebEngineExtensionInfo &info : list) {

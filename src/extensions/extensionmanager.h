@@ -533,6 +533,7 @@ private:
 
     void finishBundledInstall(const ExtensionInfo &info);
     void scheduleIntegritySweep(QWebEngineProfile *profile, int attempt);
+    bool reconcileInstalledExtensions(QWebEngineProfile *profile);
     void pinInstalledExtension(QWebEngineProfile *profile,
                                const ExtensionInfo &info);
     static QString integritySettingsKey(const QString &storageName,
@@ -553,8 +554,11 @@ private:
     // extensionmanager.cpp.  hostedEnginePath maps a consent-approved
     // source path to the doctored tree the engine actually loads.
     QString hostedEnginePath(const QString &path);
+    bool refreshStagedExtensionTree(const QString &enginePath,
+                                  bool force = false);
     static bool managedExtensionDir(const QString &dirPath);
     static QByteArray declaredManifestBytes(const QString &dirPath);
+    static QByteArray extensionDedupHash(const QString &dirPath);
 
     void reapplyEnabledFlags(QWebEngineProfile *profile);
     void reloadUserScripts(QWebEngineProfile *profile);
@@ -577,6 +581,9 @@ private:
     // SEC25: extension ids whose installed tree failed the integrity
     // sweep this session; cleared on uninstall and re-pin.
     QSet<QString> m_tamperedIds;
+
+    QHash<QString, QString> m_stagedSourcePaths;
+    QSet<QString> m_reconcileUninstalling;
 
     // MD18: ids removeExtension() dispatched while a setUninstallURL
     // page was recorded for them — the load/unload finish handlers

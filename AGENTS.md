@@ -26,7 +26,10 @@ cmake is the ONLY build system — qmake was removed entirely.
     cmake --build build-cmake -j2                # everything
     cmake --build build-cmake --target arktos    # browser only
 
-Memory cap: -j2 (some TUs are ~1GB-class).  Targets: arktos (browser),
+Memory cap: adapt to available memory and never exceed ~2GB of agent-
+caused working set.  -j2 is the ceiling when memory is plentiful; use -j1
+(and no concurrent browser/test instances) whenever available memory is
+tight, because some TUs are ~1GB-class.  Targets: arktos (browser),
 arktos-smoketests (smoke harness — ALL smoke modes live there, none in
 the browser binary), tst_* (qtest unit suites, ~100, linking arktoslib).
 Unit tests require a separate build tree — configure with
@@ -70,32 +73,25 @@ MACOSX_BUNDLE_INFO_PLIST pointing at a configure_file-substituted copy
 of BuildProcess/Info_mac.plist (its @ICON@/@EXECUTABLE@ placeholders
 were qmake substitutions — cmake does not know them).
 
-## Open extension issues found in the 1.4.5 cycle (handoff)
-- DUPLICATE ACTION BUTTONS (user-reported: 5 Bitwarden icons in the
-  toolbar): the engine reports multiple loaded+enabled entries.  Root
-  mechanism (high confidence, unverified): extension ids are
-  PATH-DERIVED for keyless unpacked extensions — installExtension
-  derives the id from the STAGED source path, but
-  ExtensionManager::reloadExtension unload+loads info.path() (the
-  profile Extensions-dir copy), whose path derives a DIFFERENT id.
-  Every doctoring-triggered reload can therefore spawn an additional
-  loaded instance instead of replacing the original.  The BW27
-  use_dynamic_url strip made this fire on the first 1.4.5 boot for
-  1.4.4-era installs.  Fix direction: reload must reuse the engine's
-  own entry for the installed id (or re-install/re-enable in place),
-  never loadExtension-by-path for an installed extension; also add a
-  startup reconciliation that uninstalls entries whose ids duplicate
-  the same extension path or whose paths no longer exist (the user's
-  dev profile carries 79 tombstone entries in user_prefs.json —
-  harmless fragments with only disable_reasons, but duplicates with
-  live paths render real buttons).
-- extensionRuntimeLifecycle FAILS consistently (pre-existing, NOT an
-  EXT28 regression): the version-bump step rewrites the fixture in
-  place, but the engine loads the STAGED copy, and the re-enable path
-  never re-runs hostedEnginePath — the staged copy keeps version 1.0,
-  so no update is detected.  Fix direction: setExtensionEnabled (or
-  the enable funnel) must refresh staged trees when the source
-  declared manifest changed.
+## Extension lifecycle notes (1.4.6)
+- Duplicate action buttons were fixed by doctoring managed/staged trees
+  in place across reloads, preserving the engine-visible path and its
+  path-derived extension id.  Regression test: extensionReloadIdentity.
+- Startup reconciliation removes duplicate installed copies of identical
+  extension trees, preferring the enabled copy or the copy with existing
+  local extension data.  Regression test: extensionInstallReconciliation.
+  Qt enumerates installs from manifest-bearing install-dir children at
+  startup; a missing tree cannot resurrect next launch, and Qt's uninstall
+  rejects missing directories, so reconciliation only unloads those rows
+  for the current session.
+- extensionRuntimeLifecycle is fixed: reload/re-enable refreshes a
+  staged tree when the source manifest changed, so version upgrades are
+  detected against the current declared manifest rather than a stale
+  staged copy.
+- Bitwarden fixture tests must run one test per fresh HOME with
+  ARKTOS_EXTTEST_DIR pointing at the unpacked fixture.  Sharing a test
+  home across Bitwarden tests installs multiple fixture ids into one
+  agent world and contaminates messaging/autofill assertions.
 - extensionCommands / full-suite rc=139: teardown segfault AFTER the
   test function completes — the known QtWebEngine teardown flake
   family (same as icons-smoke); assertions pass.

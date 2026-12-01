@@ -485,14 +485,22 @@
             }
             return window;
         }
-        if (manifest().manifest_version === 3)
+        var version = manifest().manifest_version;
+        if (version === 3)
             // Chrome itself answers null under MV3 — there is no
             // persistent background page to hand back.  Not a gap.
             note('chrome.extension.getBackgroundPage: null under '
                  + 'MV3 matches Chrome (service worker, no window)');
-        else
+        else if (version)
             recordGap('chrome.extension.getBackgroundPage',
                       'cross-context');
+        else
+            // Extension pages can call before the bridge handshake has
+            // delivered the manifest.  The answer is the same honest
+            // null either way; never misclassify that startup race as
+            // a cross-context MV2 gap.
+            note('chrome.extension.getBackgroundPage: null while the '
+                 + 'handshake manifest is still pending');
         if (cb) {
             try { cb(null); } catch (e) {}
         }

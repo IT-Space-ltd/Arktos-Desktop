@@ -90,6 +90,8 @@ private slots:
     void bundledInstall();
     void updateCheckLoopback();
     void integrityPin();
+    void extensionReloadIdentity();
+    void extensionInstallReconciliation();
     void broadHostWarning();
     void updateDriftReview();
     void healthClassification();
@@ -1170,6 +1172,133 @@ void tst_ExtensionManager::integrityPin()
     QTest::qWait(500);
     QVERIFY(!infoFor(id).tampered);   // row gone -> default info
 
+    QDir(root).removeRecursively();
+}
+
+void tst_ExtensionManager::extensionReloadIdentity()
+{
+    if (!ExtensionManager::isSupported())
+        QSKIP("Qt WebEngine built without extension support");
+
+    const QString root = QDir::temp().filePath(
+        QStringLiteral("tst-extreload-%1")
+            .arg(QCoreApplication::applicationPid()));
+    const QString dir = writeExtension(root, QStringLiteral("tst-reload"),
+                                       QStringLiteral("1.0.0"));
+    QVERIFY(!dir.isEmpty());
+
+    ExtensionManager *manager = ExtensionManager::instance();
+    for (const ExtensionManager::ExtensionInfo &info
+         : manager->extensions()) {
+        if (!info.builtin && info.name == QLatin1String("tst-reload"))
+            manager->removeExtension(info.id);
+    }
+    QTest::qWait(300);
+
+    auto loadEvents = std::make_shared<int>(0);
+    auto loadErrors = std::make_shared<QStringList>();
+    QObject::connect(manager, &ExtensionManager::extensionLoaded,
+                     this, [loadEvents, loadErrors](
+                         const ExtensionManager::ExtensionInfo &info) {
+        if (info.name != QLatin1String("tst-reload"))
+            return;
+        if (!info.error.isEmpty()) {
+            loadErrors->append(info.error);
+            return;
+        }
+        ++*loadEvents;
+    });
+    manager->grantConsent(dir);
+    manager->loadExtension(dir);
+    QTRY_VERIFY_WITH_TIMEOUT(*loadEvents >= 1, 30000);
+    QVERIFY2(loadErrors->isEmpty(),
+             qPrintable(loadErrors->join(QLatin1Char('\n'))));
+
+    const auto rowsFor = [manager]() {
+        QList<ExtensionManager::ExtensionInfo> rows;
+        for (const ExtensionManager::ExtensionInfo &info
+             : manager->extensions()) {
+            if (!info.builtin && info.name == QLatin1String("tst-reload"))
+                rows.append(info);
+        }
+        return rows;
+    };
+    QList<ExtensionManager::ExtensionInfo> rows = rowsFor();
+    QCOMPARE(rows.size(), 1);
+    const QString id = rows.first().id;
+    const QString path = rows.first().path;
+    QVERIFY(!id.isEmpty());
+    QVERIFY(!path.isEmpty());
+
+    for (int cycle = 2; cycle <= 3; ++cycle) {
+        manager->reloadExtension(id);
+        QTRY_VERIFY_WITH_TIMEOUT(*loadEvents >= cycle, 30000);
+        rows = rowsFor();
+        QCOMPARE(rows.size(), 1);
+        QCOMPARE(rows.first().id, id);
+        QCOMPARE(rows.first().path, path);
+    }
+
+    manager->removeExtension(id);
+    QDir(root).removeRecursively();
+}
+
+void tst_ExtensionManager::extensionInstallReconciliation()
+{
+    if (!ExtensionManager::isSupported())
+        QSKIP("Qt WebEngine built without extension support");
+
+    const QString root = QDir::temp().filePath(
+        QStringLiteral("tst-extrecon-%1")
+            .arg(QCoreApplication::applicationPid()));
+    const QString dir = writeExtension(root, QStringLiteral("tst-reconcile"),
+                                       QStringLiteral("1.0.0"));
+    QVERIFY(!dir.isEmpty());
+
+    ExtensionManager *manager = ExtensionManager::instance();
+    QWebEngineProfile *profile = BrowserApplication::webEngineProfile();
+    const auto rowsFor = [manager]() {
+        QList<ExtensionManager::ExtensionInfo> rows;
+        for (const ExtensionManager::ExtensionInfo &info
+             : manager->extensions()) {
+            if (!info.builtin && info.name == QLatin1String("tst-reconcile"))
+                rows.append(info);
+        }
+        return rows;
+    };
+    for (const ExtensionManager::ExtensionInfo &info : rowsFor())
+        manager->removeExtension(info.id);
+    QTest::qWait(300);
+
+    const QString id = installFixture(dir);
+    QVERIFY2(!id.isEmpty(), "fixture extension must install");
+    QList<ExtensionManager::ExtensionInfo> rows = rowsFor();
+    QCOMPARE(rows.size(), 1);
+    const QString installedPath = rows.first().path;
+    QVERIFY(!installedPath.isEmpty());
+
+    const QString copyPath = manager->installPath()
+        + QLatin1String("/tst-reconcile-copy_XyZ123");
+    QDir(copyPath).removeRecursively();
+    QVERIFY(copyTree(installedPath, copyPath));
+    manager->grantConsent(copyPath);
+    manager->loadExtension(copyPath);
+    QTRY_VERIFY_WITH_TIMEOUT(rowsFor().size() >= 2, 30000);
+    QCOMPARE(rowsFor().size(), 2);
+
+    manager->verifyInstalledIntegrity(profile);
+    QTRY_VERIFY_WITH_TIMEOUT(rowsFor().size() == 1, 15000);
+    rows = rowsFor();
+    QCOMPARE(rows.size(), 1);
+    QVERIFY(QFileInfo::exists(rows.first().path
+                              + QLatin1String("/manifest.json")));
+
+    // A profile entry whose tree disappeared underneath it must be
+    // uninstalled, not merely unloaded — otherwise it returns as a
+    // tombstone (or duplicate source) on the next startup.
+    QVERIFY(QDir(rows.first().path).removeRecursively());
+    manager->verifyInstalledIntegrity(profile);
+    QTRY_VERIFY_WITH_TIMEOUT(rowsFor().isEmpty(), 15000);
     QDir(root).removeRecursively();
 }
 
