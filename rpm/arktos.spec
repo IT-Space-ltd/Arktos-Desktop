@@ -45,7 +45,7 @@
 %global debug_package %{nil}
 
 Name:           arktos
-Version:        1.4.4
+Version:        1.4.6
 # openSUSE convention: Release 0, the build service increments it.
 Release:        0
 Summary:        Experimental Qt 6 / QtWebEngine web browser
@@ -214,6 +214,12 @@ rm -rf "%{buildroot}"
 %license /usr/share/doc/arktos/LICENSE.GPL3
 
 %changelog
+* Tue Dec 01 2026 Arktos Developers <devin@cognition.ai>
+- Arktos 1.4.6: preserve extension identities across doctoring-triggered
+  reloads, reconcile duplicate/missing installed extension copies at
+  startup, refresh staged extension trees when source manifests change,
+  and correct the Bitwarden startup-race shim classification.
+
 * Mon Nov 30 2026 Arktos Developers <devin@cognition.ai>
 - Arktos 1.4.4: task-first settings reorganization with progressive
   disclosure, control-aware settings search and command-palette deep
