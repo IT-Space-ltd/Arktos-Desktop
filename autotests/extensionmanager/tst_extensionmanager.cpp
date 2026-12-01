@@ -2765,11 +2765,14 @@ void tst_ExtensionManager::extensionShimBackend()
         QJsonObject{{QStringLiteral("permissions"),
                      QJsonArray{QStringLiteral("tabs")}}});
     QCOMPARE(reply.value(QLatin1String("result")).toBool(), false);
+    // BW09: request() is a real consent flow now — an empty ask
+    // resolves true without a prompt, exactly like Chrome.
     reply = backend.invoke(QStringLiteral("permissions"),
                            QStringLiteral("request"),
                            QJsonObject());
     QCOMPARE(reply.value(QLatin1String("error")).toString(),
-             QStringLiteral("unsupported"));
+             QString());
+    QCOMPARE(reply.value(QLatin1String("result")).toBool(), true);
 
     // --- notifications (ER12) — the real record registry over the
     // stub presenter (ARKTOS_EXTNOTIFY_STUB keeps banners off the
@@ -7879,9 +7882,19 @@ void tst_ExtensionManager::extensionActionIcon()
                  .iconPaths.value(0),
              QStringLiteral("icon.png"));
 
-    // --- hygiene: escapes and absolutes are typed refusals ----------
+    // A leading slash is root-absolute in Chrome — normalized away,
+    // not rejected (Bitwarden's state icons all carry one).
+    reply = backend.invoke(
+        QStringLiteral("action"), QStringLiteral("setIcon"),
+        QJsonObject{{QStringLiteral("path"),
+                     QStringLiteral("/abs.png")}});
+    QVERIFY(reply.value(QLatin1String("ok")).toBool());
+    QCOMPARE(ExtensionShimBackend::actionState(id)
+                 .iconPaths.value(0),
+             QStringLiteral("abs.png"));
+
+    // --- hygiene: escapes and scheme-ish spellings are typed refusals
     for (const QString &bad : {QStringLiteral("../escape.png"),
-                               QStringLiteral("/abs.png"),
                                QStringLiteral("a:b.png"),
                                QStringLiteral("icons/../x.png"),
                                QStringLiteral("https://e/x.png")}) {
