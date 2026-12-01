@@ -103,8 +103,9 @@ browsing profile:
 - **App lock** — an optional PIN gate can require authentication before
   any browser window or profile content appears, either at startup only
   or again after a configurable idle timeout. Settings store only a
-  salted iterated hash, never the PIN itself, and the gate is designed
-  so platform biometrics can be added as an unlock backend later.
+  salted iterated hash, never the PIN itself. On macOS the lock can also
+  open with Touch ID wherever the machine reports biometric hardware
+  with enrolled fingers; Windows Hello / Linux fprintd remain roadmap.
 - **Fingerprint resistance** — normalization (vanilla-Chrome user
   agent + client hints, UTC timezone, generic Accept-Language) plus an
   injected layer that is on by default (Settings > Privacy, "Spoof

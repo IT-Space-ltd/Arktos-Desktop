@@ -37,15 +37,22 @@
   protection.  Tier floors do not rewrite manual settings, so returning
   to Standard restores the user's stored choices.  Engines that cannot
   implement a protection expose the limitation through EngineCaps and
-  the settings capability hint.
+  the settings capability hint.  The slider spans the group's full
+  width with its captions centered exactly on the tick positions read
+  back from the style — the initial layout sat cramped at its minimum
+  width with spacer-distributed labels visibly off the ticks.
 - App lock: a PIN gate in Settings / Privacy can now lock the browser
   at startup and optionally again after an idle timeout (1-240 min).
   The gate rises before any window or profile content, so a locked
   session is genuinely unreachable.  The salted iterated hash never
-  stores the PIN itself, and the gate is built to accept platform
-  biometrics (Touch ID / Windows Hello) as a drop-in later.  The
-  controls live in a visible App Lock group rather than being buried
-  with network hardening.
+  stores the PIN itself.  On macOS the lock can also open with Touch
+  ID through the LocalAuthentication framework: where the machine
+  reports biometric hardware with enrolled fingers, the App Lock group
+  offers the opt-in and the gate presents the system prompt before the
+  PIN dialog, with a retry button alongside the always-available PIN
+  path.  Windows Hello / Linux fprintd remain roadmap.  The controls
+  live in a visible App Lock group rather than being buried with
+  network hardening.
 - Controls modernized across the board, all derived from the live
   palette so light/dark/forced-scheme and the tor violet palette
   re-derive the same recipe in their own colors: the omnibox is a
