@@ -1523,3 +1523,11 @@
 ## REL1.4.4-closeout — windows pipeline fixes + release published
 - windows: DATADIR/PKGDATADIR scoped off win32 (objidl.h enum collision), cargo .lib probe, rust system libs (ntdll et al.), argon2id.c restored.
 - v1.4.4 published: tag run 46508064238 fully green, 11 assets (2 dmg, 2 win installers, 2 win zips, rpm, 2 debs, 2 flatpaks).
+
+## REL1.4.4-respin — macOS bundle icon + packaging metadata
+- cmake macOS bundle wiring restored (icns into Resources, configure_file
+  plist substitution) — qmake's ICON/QMAKE_INFO_PLIST had been dropped.
+- Packaging metadata canonicalized: IT-Space-ltd org URLs everywhere,
+  debian maintainer corrected to IT-Space <info@it-space.hu>.
+- icons-smoke quick_exit teardown-flake fix.
+- v1.4.4 re-spun: tag run 46595574879 fully green, 11 assets republished.

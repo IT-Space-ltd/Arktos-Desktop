@@ -61,3 +61,11 @@ before compiling; compile cycle is ~12 min for main.cpp+smoke.cpp.
   out of a staticlib (ntdll!NtCreateNamedPipeFile is the canary).
 - argon2id.c must stay in the cmake source list (securestore's
   non-rustcore fallback KDF) — qmake had it unconditional in src.pri.
+
+## macOS bundle (cmake)
+The bundle needs THREE pieces wired or the app ships the stock plist
+and no dock icon: the icns as a target source with
+MACOSX_PACKAGE_LOCATION Resources, MACOSX_BUNDLE_ICON_FILE, and
+MACOSX_BUNDLE_INFO_PLIST pointing at a configure_file-substituted copy
+of BuildProcess/Info_mac.plist (its @ICON@/@EXECUTABLE@ placeholders
+were qmake substitutions — cmake does not know them).
