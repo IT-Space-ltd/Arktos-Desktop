@@ -1531,3 +1531,25 @@
   debian maintainer corrected to IT-Space <info@it-space.hu>.
 - icons-smoke quick_exit teardown-flake fix.
 - v1.4.4 re-spun: tag run 46595574879 fully green, 11 assets republished.
+
+## SECLVL-UI + APPLOCK-BIO — post-1.4.4 privacy fixes
+- Security-level slider alignment (f0d42526): the groove sat at its 280px
+  minimum (QSlider doesn't expand horizontally; surplus split evenly with
+  the trailing spacer) and the tier captions were spacer-distributed
+  edge-to-edge, which can't follow tick positions (handle centers, inset
+  half a handle width at the ends).  The slider now expands full-width
+  (no cap, no spacer, column owns the stretch) and captions are centered
+  on their ticks in code via the style's subControlRect handle geometry,
+  clamped inside the row; re-centered on resize and after the active-tier
+  bold change.  New securityTierLabelAlignment geometry test.
+- App lock Touch ID on macOS (70ef6c72): applock_mac.mm implements the
+  reserved biometric layer through LocalAuthentication (Apple-only, ARC
+  per-file); settings shows an "Unlock with Touch ID" checkbox only where
+  biometric hardware+enrollment exists; gate auto-prompts before the PIN
+  dialog and carries a retry button.  ObjC blocks copy-capture — Qt
+  objects must reach the reply block through pointers, and the async
+  reply is marshaled to the main thread by queued invocation, never a
+  cross-thread loop quit.  macOS compile is CI-validated (no local toolchain).
+- Verification: tst_settingsdialog 70/70 offscreen (bare xvfb never
+  activates windows without a WM — focus tests are environmental there),
+  cmake arktos+arktoslib green.
