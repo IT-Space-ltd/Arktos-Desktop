@@ -3018,14 +3018,27 @@ void tst_ExtensionManager::extensionShimBackend()
                     .value(QLatin1String("result")).toObject()
                     .value(QLatin1String("permissions")).toArray()
                     .isEmpty());
+        // BW09: request() is implemented — storage IS declared
+        // optional here, so the consent flow engages.  In the test
+        // harness nothing consents, so the honest answer is a
+        // non-error false and the permission stays unheld.
+        qputenv("ARKTOS_EXT_PERMISSION_ANSWER", "deny");
+        const QJsonObject req = oc.invoke(
+            QStringLiteral("permissions"),
+            QStringLiteral("request"),
+            QJsonObject{{QStringLiteral("permissions"),
+                         QJsonArray{QStringLiteral("storage")}}});
+        qputenv("ARKTOS_EXT_PERMISSION_ANSWER", "");
+        QCOMPARE(req.value(QLatin1String("error")).toString(),
+                 QString());
+        QCOMPARE(req.value(QLatin1String("result")).toBool(), false);
         QCOMPARE(oc.invoke(
                      QStringLiteral("permissions"),
-                     QStringLiteral("request"),
+                     QStringLiteral("contains"),
                      QJsonObject{{QStringLiteral("permissions"),
                                   QJsonArray{QStringLiteral(
                                       "storage")}}})
-                     .value(QLatin1String("error")).toString(),
-                 QStringLiteral("unsupported"));
+                     .value(QLatin1String("result")).toBool(), false);
         QDir(dir3).removeRecursively();
     }
 
@@ -7892,6 +7905,12 @@ void tst_ExtensionManager::extensionActionIcon()
     QCOMPARE(ExtensionShimBackend::actionState(id)
                  .iconPaths.value(0),
              QStringLiteral("abs.png"));
+    // restore the prior bare-string record — later assertions read it
+    reply = backend.invoke(
+        QStringLiteral("action"), QStringLiteral("setIcon"),
+        QJsonObject{{QStringLiteral("path"),
+                     QStringLiteral("icon.png")}});
+    QVERIFY(reply.value(QLatin1String("ok")).toBool());
 
     // --- hygiene: escapes and scheme-ish spellings are typed refusals
     for (const QString &bad : {QStringLiteral("../escape.png"),
