@@ -54,6 +54,7 @@
 #include "autofillmanager.h"
 #include "adblockdialog.h"
 #include "adblockmanager.h"
+#include "applock.h"
 #include "arktosicon.h"
 #include "browserapplication.h"
 #include "browsermainwindow.h"
@@ -143,6 +144,7 @@ private slots:
     void permissionsPage();
     void securityLevelHint();
     void securityTierLabelAlignment();
+    void appLockBiometricControl();
     void privacyDisclosureSections();
     void settingsControlRegistry();
     void settingsControlSearch();
@@ -3377,6 +3379,30 @@ void tst_SettingsDialog::securityTierLabelAlignment()
     qApp->processEvents();
     verifyPositions();
     dialog.securityLevelSlider->setValue(0);
+}
+
+// APPLOCK: the Touch ID checkbox only surfaces where the platform
+// reports biometric hardware with enrolled fingers — everywhere else
+// it stays hidden — while the opt-in key round-trips on every
+// platform so a macOS pick persists.
+void tst_SettingsDialog::appLockBiometricControl()
+{
+    SettingsDialog dialog;
+    QCheckBox *box = dialog.findChild<QCheckBox *>(
+        QLatin1String("appLockBiometric"));
+    QVERIFY(box);
+#ifdef Q_OS_MAC
+    QCOMPARE(!box->isHidden(), AppLock::biometricAvailable());
+#else
+    QVERIFY(box->isHidden());
+#endif
+
+    const bool initial = AppLock::biometricEnabled();
+    box->setChecked(!initial);
+    QCOMPARE(AppLock::biometricEnabled(), !initial);
+    box->setChecked(initial);
+    QCOMPARE(AppLock::biometricEnabled(), initial);
+    ProfileSettings().remove(QLatin1String("privacy/appLockBiometric"));
 }
 
 // SETIA02: advanced Privacy sections start collapsed behind real

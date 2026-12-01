@@ -269,6 +269,15 @@ target_sources(arktoslib PRIVATE
     src/boot/prelaunch.cpp
     src/boot/cliparser.cpp
     src/boot/climodes.cpp)
+if(APPLE)
+    # Touch ID for the app lock lives in Objective-C++ (LocalAuthentication
+    # is an ObjC framework).  ARC is set per-file: the rest of the tree
+    # is plain C++ and must not inherit ObjC flags.
+    enable_language(OBJCXX)
+    target_sources(arktoslib PRIVATE src/applock_mac.mm)
+    set_source_files_properties(src/applock_mac.mm
+        PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+endif()
 target_include_directories(arktoslib PUBLIC ${CMAKE_CURRENT_BINARY_DIR})
 
 qt_add_executable(arktos src/main.cpp ${RESOURCES})
@@ -432,7 +441,10 @@ endif()
 if(APPLE)
     # rust security-framework crate (keychain/authorization surface in
     # rustcore+rustdl) — qmake linked these via the .pri files.
-    list(APPEND PLATFORM_LIBS "-framework Security" "-framework CoreFoundation")
+    # LocalAuthentication+Foundation back the app lock's Touch ID gate
+    # (applock_mac.mm — ARC is enabled per-file below).
+    list(APPEND PLATFORM_LIBS "-framework Security" "-framework CoreFoundation"
+        "-framework LocalAuthentication" "-framework Foundation")
 endif()
 target_link_libraries(arktoslib PUBLIC
     ${RUST_LIBS} ${PLATFORM_LIBS}

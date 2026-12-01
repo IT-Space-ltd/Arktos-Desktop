@@ -7,16 +7,29 @@ class QWidget;
 
 // App lock — a PIN gate on browser launch, in the spirit of the
 // mobile-browser biometric locks.  The PIN is never stored: settings
-// carry a salted iterated SHA-256 hash only.  The architecture leaves
-// room for the platform biometric layer (macOS LocalAuthentication,
-// Windows Hello, Linux fprintd) to unlock the same gate later — the
-// biometric would simply short-circuit verifyAndPrompt().
+// carry a salted iterated SHA-256 hash only.  On macOS the platform
+// biometric layer (LocalAuthentication / Touch ID) short-circuits the
+// same gate when the user opts in; Windows Hello and Linux fprintd
+// remain the roadmap for the other platforms.
 
 namespace AppLock {
 
 // persisted under privacy/appLock*
 bool isEnabled();
 void setEnabled(bool enabled);
+
+// Platform biometric layer (macOS Touch ID via LocalAuthentication —
+// the planned short-circuit of the PIN gate).  biometricAvailable()
+// reports hardware+enrollment on the machine; biometricEnabled() is
+// the user's persisted opt-in.  Both prompt entry points are no-ops
+// (unavailable/false) on platforms without an implementation yet.
+bool biometricAvailable();
+bool biometricEnabled();
+void setBiometricEnabled(bool enabled);
+// Synchronous system prompt — spins a nested loop while the platform
+// UI (Touch ID) is up; true when the user authenticates.  Never
+// prompts when unavailable: returns false immediately.
+bool biometricPrompt();
 
 // when to lock: 0 = at startup only, 1 = startup + after idle timeout
 int lockWhen();

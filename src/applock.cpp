@@ -9,6 +9,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QRandomGenerator>
 #include <QVBoxLayout>
 #include <QEvent>
@@ -88,6 +89,36 @@ bool AppLock::verifyPin(const QString &pin)
     return hashPin(pin, salt) == hash;
 }
 
+bool AppLock::biometricEnabled()
+{
+    ProfileSettings settings;
+    settings.beginGroup(QLatin1String("privacy"));
+    const bool on = settings.value(QLatin1String("appLockBiometric"), false).toBool();
+    settings.endGroup();
+    return on;
+}
+
+void AppLock::setBiometricEnabled(bool enabled)
+{
+    ProfileSettings settings;
+    settings.beginGroup(QLatin1String("privacy"));
+    settings.setValue(QLatin1String("appLockBiometric"), enabled);
+    settings.endGroup();
+}
+
+#ifndef Q_OS_MAC
+// The macOS implementations live in applock_mac.mm (LocalAuthentication).
+bool AppLock::biometricAvailable()
+{
+    return false;
+}
+
+bool AppLock::biometricPrompt()
+{
+    return false;
+}
+#endif
+
 bool AppLock::gate(QWidget *parent)
 {
     if (!isEnabled() || !hasPin())
@@ -113,7 +144,26 @@ bool AppLock::gate(QWidget *parent)
     QObject::connect(buttons, &QDialogButtonBox::rejected,
                      &dialog, &QDialog::reject);
     layout->addWidget(buttons);
+
+    // Touch ID (macOS): opted-in users get the system biometric prompt
+    // instead of the PIN dialog; a fallback button re-arms it from the
+    // PIN dialog itself (the system prompt cancels on timeout or a
+    // failed finger, and the PIN must remain reachable in both cases).
+    const bool useBiometric = biometricEnabled() && biometricAvailable();
+    if (useBiometric) {
+        QPushButton *biometricButton = buttons->addButton(
+            QObject::tr("Unlock with Touch ID"),
+            QDialogButtonBox::ActionRole);
+        QObject::connect(biometricButton, &QPushButton::clicked,
+                         &dialog, [&dialog]() {
+            if (AppLock::biometricPrompt())
+                dialog.accept();
+        });
+    }
     entry->setFocus();
+
+    if (useBiometric && biometricPrompt())
+        return true;
 
     while (true) {
         if (dialog.exec() != QDialog::Accepted)

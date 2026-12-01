@@ -957,6 +957,16 @@ SettingsDialog::SettingsDialog(QWidget *parent)
         appLockSetPin->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
         appLockLayout->addWidget(appLockEnabled, 0, 0, 1, 2);
         appLockLayout->addWidget(appLockSetPin, 0, 2);
+        // Touch ID (macOS): the checkbox only exists where the platform
+        // reports biometric hardware with enrolled fingers — everywhere
+        // else the PIN remains the only unlock path and nothing
+        // biometric is offered.
+        QCheckBox *appLockBiometric = new QCheckBox(
+            tr("Unlock with Touch ID"), appLockGroup);
+        appLockBiometric->setObjectName(QLatin1String("appLockBiometric"));
+        appLockBiometric->setChecked(AppLock::biometricEnabled());
+        appLockBiometric->setVisible(AppLock::biometricAvailable());
+        appLockLayout->addWidget(appLockBiometric, 1, 0, 1, 2);
         QLabel *appLockWhenLabel = new QLabel(
             tr("When to lock:"), appLockGroup);
         QComboBox *appLockWhen = new QComboBox(appLockGroup);
@@ -972,10 +982,10 @@ SettingsDialog::SettingsDialog(QWidget *parent)
         appLockIdle->setRange(1, 240);
         appLockIdle->setValue(AppLock::idleMinutes());
         appLockIdle->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
-        appLockLayout->addWidget(appLockWhenLabel, 1, 0);
-        appLockLayout->addWidget(appLockWhen, 1, 1);
-        appLockLayout->addWidget(appLockIdleLabel, 2, 0);
-        appLockLayout->addWidget(appLockIdle, 2, 1);
+        appLockLayout->addWidget(appLockWhenLabel, 2, 0);
+        appLockLayout->addWidget(appLockWhen, 2, 1);
+        appLockLayout->addWidget(appLockIdleLabel, 3, 0);
+        appLockLayout->addWidget(appLockIdle, 3, 1);
         appLockLayout->setColumnStretch(2, 1);
         if (privacyLayout) {
             int row = cookiesGroup ? privacyLayout->indexOf(cookiesGroup) : -1;
@@ -983,17 +993,22 @@ SettingsDialog::SettingsDialog(QWidget *parent)
                                         appLockGroup);
             const auto syncLockUi = [appLockEnabled, appLockWhen,
                                      appLockIdle, appLockWhenLabel,
-                                     appLockIdleLabel]() {
+                                     appLockIdleLabel, appLockBiometric]() {
                 const bool on = appLockEnabled->isChecked();
                 for (QWidget *w : {static_cast<QWidget *>(appLockWhen),
                                    static_cast<QWidget *>(appLockIdle),
                                    static_cast<QWidget *>(appLockWhenLabel),
-                                   static_cast<QWidget *>(appLockIdleLabel)})
+                                   static_cast<QWidget *>(appLockIdleLabel),
+                                   static_cast<QWidget *>(appLockBiometric)})
                     w->setEnabled(on);
             };
             syncLockUi();
             QObject::connect(appLockEnabled, &QCheckBox::toggled,
                              syncLockUi);
+            QObject::connect(appLockBiometric, &QCheckBox::toggled,
+                             [](bool on) {
+                AppLock::setBiometricEnabled(on);
+            });
             QObject::connect(appLockWhen,
                              QOverload<int>::of(&QComboBox::currentIndexChanged),
                              [](int index) {
