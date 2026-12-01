@@ -277,9 +277,27 @@ qt_add_executable(arktos src/main.cpp ${RESOURCES})
 # and users both expect that spelling); the cmake target stays lowercase
 # for the linux binary/install rules.
 if(APPLE)
+    # qmake wired ICON = BuildProcess/browser.icns and a custom
+    # QMAKE_INFO_PLIST whose @ICON@/@EXECUTABLE@ placeholders it
+    # substituted — the cmake translation must do both or the bundle
+    # ships the stock cmake plist and no icns (the 1.4.4 "no dock icon"
+    # defect).  configure_file resolves the placeholders once here; the
+    # plist carries no cmake-style ${} sequences (verified), so @ONLY is
+    # safe and the MACOSX_BUNDLE_INFO_PLIST pass finds nothing left to do.
+    set(ICON browser.icns)
+    set(EXECUTABLE Arktos)
+    configure_file(${CMAKE_CURRENT_SOURCE_DIR}/BuildProcess/Info_mac.plist
+        ${CMAKE_CURRENT_BINARY_DIR}/Info_mac.plist @ONLY)
+    target_sources(arktos PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/BuildProcess/browser.icns)
+    set_source_files_properties(
+        ${CMAKE_CURRENT_SOURCE_DIR}/BuildProcess/browser.icns
+        PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     set_target_properties(arktos PROPERTIES
         OUTPUT_NAME Arktos
-        MACOSX_BUNDLE TRUE)
+        MACOSX_BUNDLE TRUE
+        MACOSX_BUNDLE_ICON_FILE browser.icns
+        MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_BINARY_DIR}/Info_mac.plist)
 endif()
 
 target_compile_definitions(arktoslib PUBLIC

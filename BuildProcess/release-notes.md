@@ -151,4 +151,4 @@ containers, Tor support and a modernized UI.
 - Bundled Bitwarden is limited to tested flows (unlock, autofill) —
   see the README for the honest capability matrix.
 
-Source: https://github.com/IT-Space-2026/arktos — website: https://arktos-browser.com
+Source: https://github.com/IT-Space-ltd/Arktos-Desktop — website: https://arktos-browser.com

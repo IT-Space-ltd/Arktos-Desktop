@@ -34,8 +34,8 @@
     <keyword>Browser</keyword>
     <keyword>Web</keyword>
   </keywords>
-  <url type="homepage">https://github.com/IT-Space-2026/Arktos-Desktop</url>
-  <url type="bugtracker">https://github.com/IT-Space-2026/Arktos-Desktop/issues</url>
+  <url type="homepage">https://github.com/IT-Space-ltd/Arktos-Desktop</url>
+  <url type="bugtracker">https://github.com/IT-Space-ltd/Arktos-Desktop/issues</url>
   <provides>
     <binary>arktos</binary>
     <mediatype>text/html</mediatype>

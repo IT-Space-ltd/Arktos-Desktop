@@ -1,7 +1,7 @@
 Source: arktos
 Section: web
 Priority: optional
-Maintainer: Arktos Developers <devin@cognition.ai>
+Maintainer: IT-Space <info@it-space.hu>
 Standards-Version: 4.6.2
 # The distro-package equivalents of the toolchain Arktos builds against.
 # The dev loop satisfies these with a user-local Qt 6.12 (~/Qt) plus the

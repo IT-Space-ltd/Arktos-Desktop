@@ -287,7 +287,12 @@ int main(int argc, char **argv)
 
     // ---- synchronous run-and-return modes ----
     if (args.contains(QLatin1String("--icons-smoke")))
-        return iconsSmoke();
+        // Same teardown-flake escape as engine/servo below: the harness
+        // constructs the full QtWebEngine stack even for this pure
+        // QImage mode, and orderly process teardown segfaults
+        // intermittently AFTER the PASS line (rc=139 on CI).  The mode
+        // writes no state, so skipping destructors is safe.
+        std::quick_exit(iconsSmoke());
     if (args.contains(QLatin1String("--profile-wipe-arm-smoke")))
         return profileWipeArmSmoke();
     if (args.contains(QLatin1String("--profile-wipe-child-smoke")))
