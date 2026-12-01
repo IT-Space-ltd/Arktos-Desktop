@@ -148,6 +148,88 @@ constexpr SettingsNavEntry settingsNavOrder[] = {
     {SettingsDialog::AdvancedPage, "system-run", "#F8F3D7"},
 };
 
+// SECLVL-UI: centers each tier label exactly under its slider tick.
+// The old spacer row aligned the labels to the row's edges instead —
+// off by half the handle width at both ends and style-dependent in
+// between — so the text never sat under the ticks.  The tick centers
+// are read back from the style's own handle geometry, which keeps the
+// alignment exact across styles, DPI scales and layout directions.
+void positionSecurityTierLabels(QSlider *slider, QWidget *row,
+                                const QVector<QLabel *> &labels)
+{
+    if (!slider || !row || labels.isEmpty() || row->width() <= 0)
+        return;
+    const int span = slider->maximum() - slider->minimum();
+    int height = row->minimumHeight();
+    for (int i = 0; i < labels.size(); ++i) {
+        QLabel *label = labels.at(i);
+        // QSlider::initStyleOption is protected; the fields below
+        // mirror it exactly (Qt uses upsideDown rather than direction
+        // to flip horizontal sliders in RTL).
+        QStyleOptionSlider opt;
+        opt.initFrom(slider);
+        opt.rect = slider->rect();
+        opt.minimum = slider->minimum();
+        opt.maximum = slider->maximum();
+        opt.orientation = slider->orientation();
+        opt.singleStep = slider->singleStep();
+        opt.pageStep = slider->pageStep();
+        opt.tickPosition = slider->tickPosition();
+        opt.tickInterval = slider->tickInterval();
+        opt.upsideDown = slider->invertedAppearance()
+            != (opt.direction == Qt::RightToLeft);
+        opt.direction = Qt::LeftToRight;
+        if (slider->orientation() == Qt::Horizontal)
+            opt.state |= QStyle::State_Horizontal;
+        opt.sliderValue = slider->minimum() + i * span / (labels.size() - 1);
+        opt.sliderPosition = opt.sliderValue;
+        const QRect handle = slider->style()->subControlRect(
+            QStyle::CC_Slider, &opt, QStyle::SC_SliderHandle, slider);
+        const QPoint centerInRow = row->mapFromGlobal(
+            slider->mapToGlobal(QPoint(handle.center().x(), 0)));
+        const QSize hint = label->sizeHint();
+        const int x = qBound(0, centerInRow.x() - hint.width() / 2,
+                             qMax(0, row->width() - hint.width()));
+        label->setGeometry(x, 0, hint.width(), hint.height());
+        height = qMax(height, hint.height());
+    }
+    if (row->height() != height)
+        row->setFixedHeight(height);
+}
+
+// Repositions the tier labels when the slider or the labels row is
+// resized or shown — window resizing restyles the groove, so the
+// positions cannot be computed once at construction.
+class SecurityTierLabelPositioner : public QObject
+{
+public:
+    SecurityTierLabelPositioner(QSlider *slider, QWidget *row,
+                                const QVector<QLabel *> &labels)
+        : QObject(row)
+        , m_slider(slider)
+        , m_row(row)
+        , m_labels(labels)
+    {
+        slider->installEventFilter(this);
+        row->installEventFilter(this);
+    }
+
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::Resize
+            || event->type() == QEvent::Show
+            || event->type() == QEvent::LayoutRequest
+            || event->type() == QEvent::StyleChange)
+            positionSecurityTierLabels(m_slider, m_row, m_labels);
+        return QObject::eventFilter(watched, event);
+    }
+
+private:
+    QSlider *m_slider;
+    QWidget *m_row;
+    QVector<QLabel *> m_labels;
+};
+
 } // namespace
 #include "sidebarpanel.h"
 #include "tabwidget.h"
@@ -187,6 +269,7 @@ constexpr SettingsNavEntry settingsNavOrder[] = {
 #include <qslider.h>
 #include <qstandardpaths.h>
 #include <qstyle.h>
+#include <qstyleoption.h>
 #include <qtabwidget.h>
 #include <qtimer.h>
 #include <qfiledialog.h>
@@ -814,6 +897,13 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     // checkbox's enabled state under Safest) follow the selection.
     connect(securityLevelSlider, &QSlider::valueChanged,
             this, [this](int) { updateSecurityLevelHint(); });
+    // SECLVL-UI: surplus width belongs to the slider column, not the
+    // trailing spacer — with equal stretch the two split it evenly
+    // and the slider sat cramped at its minimum width.
+    securityLevelLayout->setStretch(0, 1);
+    new SecurityTierLabelPositioner(securityLevelSlider, securityLevelLabelsRow,
+                                    {securityStandardLabel, securitySaferLabel,
+                                     securitySafestLabel});
     updateSecurityLevelHint();
 
     // ADB06: the content-blocker engine picker persists AdBlock/engine
@@ -4058,6 +4148,11 @@ void SettingsDialog::updateSecurityLevelHint()
                   int(PrivacyRequestInterceptor::Safer));
     markTierLabel(securitySafestLabel,
                   int(PrivacyRequestInterceptor::Safest));
+    // The bolded tier label is wider than the regular ones — re-center
+    // all three on their ticks after the font change.
+    positionSecurityTierLabels(securityLevelSlider, securityLevelLabelsRow,
+                               {securityStandardLabel, securitySaferLabel,
+                                securitySafestLabel});
     QLabel *tierLabel = level == int(PrivacyRequestInterceptor::Safest)
         ? securitySafestLabel
         : level == int(PrivacyRequestInterceptor::Safer)

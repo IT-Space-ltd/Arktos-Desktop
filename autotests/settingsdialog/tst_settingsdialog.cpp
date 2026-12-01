@@ -41,6 +41,7 @@
 #include <qscrollbar.h>
 #include <qstandarditemmodel.h>
 #include <qstyle.h>
+#include <qstyleoption.h>
 #include <qtcpserver.h>
 #include <qtcpsocket.h>
 #include <qtemporarydir.h>
@@ -141,6 +142,7 @@ private slots:
     void extensionReview();
     void permissionsPage();
     void securityLevelHint();
+    void securityTierLabelAlignment();
     void privacyDisclosureSections();
     void settingsControlRegistry();
     void settingsControlSearch();
@@ -3277,6 +3279,104 @@ void tst_SettingsDialog::securityLevelHint()
         QCOMPARE(reloaded.securityLevelSlider->value(), 2);
     }
     settings.remove(QLatin1String("privacy/securityLevel"));
+}
+
+// SECLVL-UI: the tier captions sit centered under the slider's tick
+// positions — read back from the style's own handle geometry — rather
+// than spread edge-to-edge by spacer distribution.  End labels clamp
+// inside the row instead of hanging off it.
+void tst_SettingsDialog::securityTierLabelAlignment()
+{
+    const auto handleCenterX = [](QSlider *slider, int value) {
+        QStyleOptionSlider opt;
+        opt.initFrom(slider);
+        opt.rect = slider->rect();
+        opt.minimum = slider->minimum();
+        opt.maximum = slider->maximum();
+        opt.orientation = slider->orientation();
+        opt.singleStep = slider->singleStep();
+        opt.pageStep = slider->pageStep();
+        opt.tickPosition = slider->tickPosition();
+        opt.tickInterval = slider->tickInterval();
+        opt.upsideDown = slider->invertedAppearance()
+            != (opt.direction == Qt::RightToLeft);
+        opt.direction = Qt::LeftToRight;
+        if (slider->orientation() == Qt::Horizontal)
+            opt.state |= QStyle::State_Horizontal;
+        opt.sliderValue = value;
+        opt.sliderPosition = value;
+        return slider->style()->subControlRect(
+            QStyle::CC_Slider, &opt, QStyle::SC_SliderHandle,
+            slider).center().x();
+    };
+
+    SettingsDialog dialog;
+    dialog.openAtPage(SettingsDialog::PrivacyPage);
+    dialog.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+    qApp->processEvents();
+
+    QSlider *slider = dialog.securityLevelSlider;
+    QWidget *row = dialog.securityLevelLabelsRow;
+    QVERIFY(row);
+    const QVector<QLabel *> labels = {dialog.securityStandardLabel,
+                                      dialog.securitySaferLabel,
+                                      dialog.securitySafestLabel};
+
+    const auto verifyPositions = [&]() {
+        int previousRight = -1;
+        for (int i = 0; i < labels.size(); ++i) {
+            QLabel *label = labels.at(i);
+            QVERIFY2(label->parentWidget() == row,
+                     "tier label must sit inside the labels row");
+            // Inside the row and non-overlapping, in tick order.
+            QVERIFY(label->x() >= 0);
+            QVERIFY(label->x() + label->width() <= row->width());
+            QVERIFY(label->x() >= previousRight);
+            previousRight = label->x() + label->width();
+
+            const int tickX = row->mapFromGlobal(
+                slider->mapToGlobal(
+                    QPoint(handleCenterX(slider, i), 0))).x();
+            const int center = label->x() + label->width() / 2;
+            const int unclampedX = tickX - label->sizeHint().width() / 2;
+            const bool clampsLeft = unclampedX < 0;
+            const bool clampsRight =
+                unclampedX > row->width() - label->sizeHint().width();
+            if (!clampsLeft && !clampsRight) {
+                QVERIFY2(qAbs(center - tickX) <= 1,
+                         qPrintable(QStringLiteral(
+                             "tier %1 center %2 vs tick %3")
+                             .arg(i).arg(center).arg(tickX)));
+            } else if (clampsLeft) {
+                QCOMPARE(label->x(), 0);
+            } else {
+                QCOMPARE(label->x() + label->width(), row->width());
+            }
+        }
+    };
+    verifyPositions();
+
+    // Resizing the dialog repositions the labels — the groove geometry
+    // changes with the slider width, so alignment must survive it.
+    dialog.resize(dialog.width() + 160, dialog.height());
+    qApp->processEvents();
+    QTest::qWait(30);
+    qApp->processEvents();
+    verifyPositions();
+
+    dialog.resize(dialog.width() - 320, dialog.height());
+    qApp->processEvents();
+    QTest::qWait(30);
+    qApp->processEvents();
+    verifyPositions();
+
+    // The emphasized (bold) tier label is wider — centering must hold
+    // after the font change too.
+    dialog.securityLevelSlider->setValue(2);
+    qApp->processEvents();
+    verifyPositions();
+    dialog.securityLevelSlider->setValue(0);
 }
 
 // SETIA02: advanced Privacy sections start collapsed behind real
