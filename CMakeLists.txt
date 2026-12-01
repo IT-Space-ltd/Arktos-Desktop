@@ -16,7 +16,7 @@
 # (memory cap: -j2 — main.cpp + smoke.cpp are ~1GB-class TUs)
 
 cmake_minimum_required(VERSION 3.24)
-project(arktos VERSION 1.4.5 LANGUAGES CXX)
+project(arktos VERSION 1.4.6 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

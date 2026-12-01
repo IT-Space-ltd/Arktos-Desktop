@@ -1,3 +1,17 @@
+arktos (1.4.6) unstable; urgency=medium
+
+  * Extension action duplication fixed: hosted staged trees doctor in
+    place across reloads, preserving path-derived extension ids instead
+    of minting additional loaded copies.
+  * Startup reconciliation removes duplicate installed copies of the
+    same extension, preferring the enabled copy or the copy with
+    existing local extension data.
+  * Source-loaded extension lifecycle fixed: re-enable/reload refreshes
+    the staged tree after source changes, and staging is validated and
+    atomically swapped with rollback.
+
+ -- IT-Space <info@it-space.hu>  Tue, 01 Dec 2026 15:25:00 +0100
+
 arktos (1.4.5) unstable; urgency=medium
 
   * Bitwarden repairs: inline autofill icon/menu now render and the

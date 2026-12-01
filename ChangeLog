@@ -1,3 +1,18 @@
+1.4.6 — Extension identity and lifecycle repairs
+- Duplicate extension action buttons fixed: reloading a hosted staged
+  extension now doctors the same engine-visible tree in place, preserving
+  the path-derived extension id instead of staging another copy under a
+  new id.  Startup reconciliation removes duplicate installed copies of
+  the same extension, preferring the enabled copy or the copy with
+  existing local extension data.
+- Source-loaded extension lifecycle fixed: reloading or re-enabling now
+  refreshes the staged tree when the source changed, so version upgrades
+  are detected against the current declared manifest instead of a stale
+  staged copy.
+- Extension staging is hardened: the doctored tree is built and validated
+  in a temporary directory, then atomically swapped into place with
+  rollback instead of deleting the live tree before validation.
+
 1.4.5 — Bitwarden extension repairs
 - Inline autofill restored: Bitwarden's inline menu icon, menu overlay
   and notification bar now render on login forms.  Root cause was an

@@ -1,3 +1,15 @@
+Arktos 1.4.6 — extension identity, lifecycle and Bitwarden repairs.
+
+This release supersedes the unpublished 1.4.5 line and includes its Bitwarden fixes as well as two additional extension-manager repairs:
+
+- Duplicate toolbar action buttons no longer accumulate for keyless unpacked extensions such as Bitwarden. Reloading a hosted staged extension now repairs the same engine-visible tree instead of staging a second-generation copy with a different path-derived extension id; startup reconciliation removes duplicate installed copies while keeping the enabled copy or the copy with existing local extension data.
+- Reloading or re-enabling a source-loaded extension now refreshes its staged tree when the source changed, so version upgrades are detected and apply to the current copy. Staging itself is built and validated in a temporary directory and swapped into place atomically with rollback rather than deleting the live tree first.
+- Bitwarden's inline autofill icon and menu render on login fields, and the add-new-login flow no longer lands on chrome-extension://invalid/. Extension resources are served to web contexts through the browser-side arktos-extension:// scheme because QtWebEngine does not implement Chromium's web_accessible_resources serving.
+- Bitwarden's toolbar/action icon updates again — chrome.action.setIcon accepts the absolute icon paths Bitwarden passes (/images/...).
+- The extension popup keeps its intended width instead of ratcheting wider or truncating on the right, most visibly on macOS.
+
+Experimental software, provided as is.
+
 Arktos 1.4.5 — Bitwarden extension repairs.
 
 Three user-reported defects in the bundled Bitwarden password manager are fixed:
