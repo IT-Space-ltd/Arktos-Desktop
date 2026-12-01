@@ -1637,8 +1637,15 @@
         }
         if (!rt.getURL) {
             rtSet('getURL', function (path) {
-                return 'chrome-extension://' + cfg.id + '/'
-                       + String(path || '');
+                // EXT28: inside arktos-extension documents (extension
+                // files embedded in web pages) chrome-extension
+                // subresource loads are still denied renderer-side —
+                // keep addressing files through the serving scheme.
+                var scheme = (typeof location !== 'undefined'
+                        && String(location.href).indexOf(
+                            'arktos-extension://') === 0)
+                    ? 'arktos-extension://' : 'chrome-extension://';
+                return scheme + cfg.id + '/' + String(path || '');
             }, 'chrome.runtime.getURL');
         }
         if (!rt.getManifest) {

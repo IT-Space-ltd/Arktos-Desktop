@@ -176,7 +176,11 @@
 
     var url = String(location.href);
     var grants = (cfg.hostPerms || []).concat(cfg.grants || []);
-    if (!matchAny(grants, url)) {
+    // EXT28: the extension's own documents embedded in web pages
+    // (overlay iframes) load through the arktos-extension scheme —
+    // they are extension content and always get bindings.
+    var ownDoc = url.indexOf('arktos-extension://' + cfg.id + '/') === 0;
+    if (!ownDoc && !matchAny(grants, url)) {
         note('page not covered by extension grants — no chrome.* '
              + 'installed: ' + url.slice(0, 200));
         return;             // agent.active stays false
@@ -700,7 +704,15 @@
         onConnect: shimEvents['runtime.onConnect'],
         sendMessage: shimSendMessage,
         getURL: function (path) {
-            return 'chrome-extension://' + cfg.id + '/'
+            // EXT28: QtWebEngine does not implement Chromium's
+            // web_accessible_resources serving — web-context
+            // chrome-extension loads are denied renderer-side and
+            // rewritten to chrome-extension://invalid/.  Content
+            // scripts must therefore address extension files through
+            // the arktos-extension scheme the browser serves itself;
+            // extension pages keep native chrome-extension urls via
+            // their own (shim) bindings.
+            return 'arktos-extension://' + cfg.id + '/'
                    + String(path || '');
         },
         getManifest: function () { return manifest; },

@@ -27,6 +27,7 @@
 #include "extensioncommands.h"
 #include "extensioneventhub.h"
 #include "extensionmanager.h"
+#include "extensionresourcehandler.h"
 #include "extensionnotificationcenter.h"
 #include "extensionpagebridge.h"
 #include "extensionrequestwatcher.h"
@@ -1035,14 +1036,23 @@ QString pageInjectionSource(const QString &extensionId,
 
     const QString origin =
         QStringLiteral("chrome-extension://") + extensionId;
+    const QString servedOrigin =
+        QStringLiteral("arktos-extension://") + extensionId;
     // The EXT12 health probe measures the REAL engine worker from a
     // bare extension-origin page — it must keep pristine native
     // chrome.* bindings, so its marker fragment skips this shim.
+    // EXT28: arktos-extension documents (the extension's files
+    // embedded into web pages as overlay iframes) get the shim in
+    // ANY frame — they carry no native bindings at all.
     const QString guard =
-        QLatin1String("if(window.top!==window)return;"
-                        "var l=location;if(l.origin!==")
+        QLatin1String("var l=location;"
+                        "var own=l.origin===")
         + jsLiteral(origin)
-        + QLatin1String("||l.href===")
+        + QLatin1String(";var served=l.origin===")
+        + jsLiteral(servedOrigin)
+        + QLatin1String(";if(!own&&!served)return;"
+                        "if(own&&window.top!==window)return;"
+                        "if(l.href===")
         + jsLiteral(ExtensionBackgroundHost::hostUrl(extensionId)
                         .toString())
         + QLatin1String("||l.hash==='#arktos-healthprobe'"
@@ -1512,7 +1522,10 @@ ExtensionBackgroundHost::ExtensionBackgroundHost(
         pages.setName(pageInjectionName(extensionId));
         pages.setInjectionPoint(QWebEngineScript::DocumentCreation);
         pages.setWorldId(QWebEngineScript::MainWorld);
-        pages.setRunsOnSubFrames(false);
+        // EXT28: runs everywhere so arktos-extension overlay iframes
+        // (subframes of web pages) are armed — the in-payload origin
+        // guard cheaply rejects every other document.
+        pages.setRunsOnSubFrames(true);
         pages.setSourceCode(
             pageInjectionSource(extensionId, extensionName,
                                 extensionPath));
@@ -1712,6 +1725,13 @@ void ExtensionBackgroundRuntime::attachProfile(QWebEngineProfile *profile)
             || profile == BrowserProfile::torProfileIfCreated())
         return;
     m_profiles.append(profile);
+    // EXT28: the arktos-extension resource server — content-script
+    // getURL targets it for everything real Chromium serves through
+    // web_accessible_resources.  Parented to the profile so it dies
+    // with it.
+    profile->installUrlSchemeHandler(
+        ExtensionResourceHandler::schemeName(),
+        new ExtensionResourceHandler(profile));
     if (!m_heartbeat->isActive())
         m_heartbeat->start();
     // EXT19: extension pages wire themselves — start watching views.
@@ -1795,6 +1815,20 @@ void ExtensionBackgroundRuntime::syncNow()
                 desired.insert(info.id(), want);
             }
         }
+    }
+
+    // EXT28: feed the arktos-extension resource server exactly what
+    // the runtime considers live — registration here precedes the
+    // host-ready state every page flow waits on, so content-script
+    // getURL targets never race the registry.
+    {
+        QStringList liveIds;
+        for (const QString &id : desired.keys()) {
+            ExtensionResourceHandler::registerExtensionRoot(
+                id, desired.value(id).path);
+            liveIds.append(id);
+        }
+        ExtensionResourceHandler::pruneExtensionRoots(liveIds);
     }
 
     // Drop hosts whose extension went away or got disabled; drop the

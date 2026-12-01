@@ -91,6 +91,7 @@ set(SOURCES
     src/extensions/extensioneventhub.cpp
     src/extensions/extensionidlewatcher.cpp
     src/extensions/extensionmanager.cpp
+    src/extensions/extensionresourcehandler.cpp
     src/extensions/extensionnotificationcenter.cpp
     src/extensions/extensionpagebridge.cpp
     src/extensions/extensionrequestwatcher.cpp

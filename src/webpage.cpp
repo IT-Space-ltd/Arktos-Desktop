@@ -329,7 +329,10 @@ void WebPage::init()
             bootstrap.setInjectionPoint(
                 QWebEngineScript::DocumentCreation);
             bootstrap.setWorldId(Engine::ArktosChannelWorld);
-            bootstrap.setRunsOnSubFrames(false);
+            // EXT28: extension overlay iframes live in subframes —
+            // their shim/agent messaging needs the per-frame
+            // forwarder, so the bootstrap arms everywhere.
+            bootstrap.setRunsOnSubFrames(true);
             bootstrap.setSourceCode(bootstrapSource);
             scripts().insert(bootstrap);
         }
@@ -710,6 +713,9 @@ bool WebPage::isBrowserHandledScheme(const QString &scheme)
         // action resolution returns earlier) but a foreign decide-
         // policy path runs the same list first.
         QStringLiteral("arktos-cert-error"),
+        // EXT28: the extension resource server — overlay iframes and
+        // popouts navigate to it.
+        QStringLiteral("arktos-extension"),
         QStringLiteral("arktos-file"),
         QStringLiteral("arktos-http-warning"),
         QStringLiteral("arktos-resource"),

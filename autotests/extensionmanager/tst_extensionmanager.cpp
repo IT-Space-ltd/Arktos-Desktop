@@ -150,6 +150,7 @@ private slots:
     void bitwardenGapBaseline();
     void bitwardenHandshakeGate();
     void bitwardenUnlockFill();
+    void bitwardenContextProbe();
     void enabledStatePersists();
 
 private:
@@ -15265,6 +15266,14 @@ void tst_ExtensionManager::bitwardenGapBaseline()
         " return {probe:p,"
         " host:h?{state:h.state,bridgeUp:!!h.bridgeUp,kind:h.kind,"
         "   errors:h.errors.slice(0,60)}:null,"
+        " rt:(function(){try{"
+        "   var r=(typeof chrome!=='undefined')?chrome.runtime:null;"
+        "   if(!r)return null;"
+        "   return {id:r.id,"
+        "   urlSample:(r.getURL?r.getURL('popup/index.html'):null),"
+        "   hasGetURL:!!r.getURL,"
+        "   getURLSrc:(r.getURL?String(r.getURL).slice(0,120):null)};"
+        " }catch(e){return {err:String(e)};}}()),"
         " doc:{ready:document.readyState,title:document.title,"
         "   url:location.href}};}())");
     const QJsonObject hostProbe = QJsonDocument::fromJson(
@@ -15394,6 +15403,15 @@ void tst_ExtensionManager::bitwardenGapBaseline()
             .arg(hostObj.value(QLatin1String("state")).toString())
             .arg(hostObj.value(QLatin1String("bridgeUp")).toBool())
             .arg(hostObj.value(QLatin1String("kind")).toString());
+        const QJsonObject rt = wrap.value(QLatin1String("rt"))
+            .toObject();
+        report << QStringLiteral("rt: id=\"%1\" getURL=%2 urlSample=%3 "
+                                 "src=%4")
+            .arg(rt.value(QLatin1String("id")).toString())
+            .arg(rt.value(QLatin1String("hasGetURL")).toBool()
+                 ? QStringLiteral("yes") : QStringLiteral("no"))
+            .arg(rt.value(QLatin1String("urlSample")).toString())
+            .arg(rt.value(QLatin1String("getURLSrc")).toString());
         const QJsonObject touched = probe
             .value(QLatin1String("touched")).toObject();
         QStringList touchList;
@@ -15472,6 +15490,413 @@ void tst_ExtensionManager::bitwardenGapBaseline()
                  "surface or list the signature in "
                  ".devin/EXT-RUNTIME-GAPS.md")
                  .arg(unplanned.join(QLatin1String(" | ")))));
+}
+
+// BW25 — context probe for the 1.4.5 field reports: which chrome
+// runtime surface each Bitwarden context actually sees.  Measures
+// the exact mechanisms behind three user-visible defects:
+//   - the popout window context (popup/index.html in a NORMAL tab)
+//     vs the action bubble — if the native runtime binding there
+//     resolves no extension id, every getURL-built navigation lands
+//     on chrome-extension://invalid/
+//   - chrome.action.setIcon with leading-slash paths (Bitwarden's
+//     '/images/icon19_locked.png') — the invalid-path rejection
+//   - chrome.scripting.executeScript coverage on a real http page —
+//     whether 'no-host-access' is correct rejection (extension
+//     pages) or a coverage bug on ordinary sites
+//   - the popup sizing inputs at 400px — whether the measure loop
+//     ratchets the bubble wider than Bitwarden's 380px shell
+void tst_ExtensionManager::bitwardenContextProbe()
+{
+    const QString src = qEnvironmentVariable("ARKTOS_EXTTEST_DIR");
+    if (src.isEmpty())
+        QSKIP("set ARKTOS_EXTTEST_DIR to an unpacked extension dir");
+    if (!ExtensionManager::isSupported())
+        QSKIP("Qt WebEngine built without extension support");
+    qputenv("ARKTOS_EXTNOTIFY_STUB", "1");
+    QVERIFY(QFile::exists(src + QLatin1String("/manifest.json")));
+
+    const QString copyRoot = QDir::temp().filePath(
+        QStringLiteral("tst-bwctx-%1")
+            .arg(QCoreApplication::applicationPid()));
+    const QString dir = copyRoot + QStringLiteral("/bundle-%1")
+            .arg(QCoreApplication::applicationPid());
+    QVERIFY2(copyTree(src, dir), "fixture copy of the bundle failed");
+
+    ExtensionManager *manager = ExtensionManager::instance();
+    ExtensionBackgroundRuntime *runtime =
+        ExtensionBackgroundRuntime::instance();
+
+    auto installed = std::make_shared<QString>();
+    auto finished = std::make_shared<bool>(false);
+    QObject::connect(manager, &ExtensionManager::extensionInstalled,
+                     this, [installed, finished](
+                         const ExtensionManager::ExtensionInfo &info) {
+        if (info.error.isEmpty())
+            *installed = info.id;
+        else
+            *installed = QStringLiteral("ERROR:") + info.error;
+        *finished = true;
+    });
+    QObject::connect(manager, &ExtensionManager::errorOccurred,
+                     this, [installed, finished](const QString &m) {
+        *installed = QStringLiteral("ERROR:") + m;
+        *finished = true;
+    });
+    const QList<QPointer<BrowserMainWindow>> preWindows = [&]() {
+        QList<QPointer<BrowserMainWindow>> out;
+        for (BrowserMainWindow *w : ExtensionEventHub::browsingWindows())
+            out.append(w);
+        return out;
+    }();
+
+    manager->grantConsent(dir);
+    manager->installExtension(dir);
+    QElapsedTimer installTimer;
+    installTimer.start();
+    while (!*finished && installTimer.elapsed() < 90000)
+        QTest::qWait(100);
+    const QString id = *installed;
+    QVERIFY2(!id.isEmpty() && !id.startsWith(QLatin1String("ERROR:")),
+             qPrintable(QStringLiteral("install: %1").arg(id)));
+
+    manager->setExtensionEnabled(id, true);
+    ExtensionBackgroundHost *host = nullptr;
+    QElapsedTimer hostTimer;
+    hostTimer.start();
+    while (hostTimer.elapsed() < 300000) {
+        host = runtime->host(id);
+        if (host && host->state()
+                != ExtensionBackgroundHost::State::Starting)
+            break;
+        QTest::qWait(250);
+    }
+    QVERIFY2(host, "hosted background never spawned");
+    QVERIFY2(host->state() == ExtensionBackgroundHost::State::Ready,
+             qPrintable(QStringLiteral("host not ready: %1")
+                        .arg(host->lastError())));
+
+    auto eval = [](QWebEnginePage *p, const QString &source) {
+        auto result = std::make_shared<QVariant>();
+        p->runJavaScript(source,
+                         [result](const QVariant &v) { *result = v; });
+        QElapsedTimer t;
+        t.start();
+        while (!result->isValid() && t.elapsed() < 15000)
+            QTest::qWait(50);
+        return *result;
+    };
+    // An eval that awaits a promise — the shim's chrome.* calls are
+    // promise-shaped.
+    auto evalAsync = [](QWebEnginePage *p, const QString &source) {
+        auto result = std::make_shared<QVariant>();
+        const QString wrapped = QStringLiteral(
+            "(function(){var __d=false;var __v=null;"
+            "Promise.resolve().then(function(){return (%1);})"
+            ".then(function(v){__v=JSON.stringify(v);window.__probeV=__v;},"
+            "function(e){window.__probeV=JSON.stringify({err:String(e&&e.message||e)});});"
+            "return true;})()")
+            .arg(source);
+        p->runJavaScript(wrapped, [result](const QVariant &) {});
+        QElapsedTimer t;
+        t.start();
+        QVariant v;
+        while (t.elapsed() < 15000) {
+            auto inner = std::make_shared<QVariant>();
+            p->runJavaScript(QStringLiteral("window.__probeV||null"),
+                             [inner](const QVariant &x) { *inner = x; });
+            QTest::qWait(60);
+            if (inner->isValid() && !inner->toString().isEmpty()
+                    && inner->toString() != QLatin1String("null")) {
+                v = inner->toString();
+                break;
+            }
+            QTest::qWait(100);
+        }
+        p->runJavaScript(QStringLiteral("delete window.__probeV"),
+                         [](const QVariant &) {});
+        return v;
+    };
+
+    const QString rtProbe = QStringLiteral(
+        "JSON.stringify(function(){"
+        "var r=(typeof chrome!=='undefined')?chrome.runtime:null;"
+        "return {hasChrome:typeof chrome!=='undefined',"
+        "id:r?r.id:null,"
+        "sample:(r&&r.getURL?r.getURL('popup/index.html#/add-cipher'):null),"
+        "native:(r&&r.getURL?String(r.getURL).indexOf('[native code]')>=0:null),"
+        "host:!!window.__arktosHost,"
+        "shim:!!window.__arktosShim,"
+        "url:location.href};}())");
+
+    // --- P1: action bubble control ----------------------------------
+    QString popupPath = QStringLiteral("/popup/index.html");
+    for (const ExtensionManager::ExtensionInfo &info
+         : manager->extensions()) {
+        if (info.id == id && info.actionPopupUrl.isValid()) {
+            popupPath = info.actionPopupUrl.path();
+            break;
+        }
+    }
+    auto *frame = new QFrame(nullptr, Qt::Popup);
+    auto *view = new QWebEngineView(frame);
+    QWebEnginePage *page = new ExtensionChromePage(
+        BrowserApplication::instance()->webEngineProfile(), id, view);
+    view->setPage(page);
+    frame->resize(400, 620);
+    view->load(QUrl(QStringLiteral("chrome-extension://") + id
+                    + popupPath));
+    frame->show();
+    {
+        QElapsedTimer t;
+        t.start();
+        while (t.elapsed() < 45000) {
+            if (runtime->hasExtensionPage(page)) {
+                const QVariant up = eval(page, QStringLiteral(
+                    "!!(window.__arktosHost&&__arktosHost.bridgeUp)"));
+                if (up.toBool())
+                    break;
+            }
+            QTest::qWait(250);
+        }
+    }
+    QTest::qWait(1500);
+    qWarning().noquote() << "P1 bubble:"
+        << eval(page, rtProbe).toString();
+
+    // P1b: sizing inputs — what the measure loop reads at 400px.
+    qWarning().noquote() << "P1 sizing:"
+        << eval(page, QStringLiteral(
+            "JSON.stringify(function(){"
+            "var de=document.documentElement;var db=document.body;"
+            "var w=de?de.scrollWidth:0;var h=de?de.scrollHeight:0;"
+            "var bw=0,bh=0,fr=0,fb=0;"
+            "if(db){bw=db.scrollWidth;bh=db.scrollHeight;"
+            "var r=db.getBoundingClientRect();"
+            "fr=Math.ceil(r.right);fb=Math.ceil(r.bottom);"
+            "var all=db.querySelectorAll('*');"
+            "var n=Math.min(all.length,400);var mr=0,mb=0;"
+            "for(var i=0;i<n;i++){var e=all[i].getBoundingClientRect();"
+            "mr=Math.max(mr,Math.ceil(e.right));"
+            "mb=Math.max(mb,Math.ceil(e.bottom));}"
+            "fr=Math.max(fr,mr);fb=Math.max(fb,mb);}"
+            "return {vw:window.innerWidth,vh:window.innerHeight,"
+            "deW:w,deH:h,bodyW:bw,bodyH:bh,farR:fr,farB:fb};}())"))
+            .toString();
+
+    // --- P2: the popout scenario — popup/index.html in a NORMAL tab -
+    BrowserMainWindow *popoutWin =
+        BrowserApplication::instance()->newMainWindow();
+    QVERIFY2(popoutWin && popoutWin->tabWidget(),
+             "no main window for popout probe");
+    WebView *popoutView = popoutWin->tabWidget()->webView(0);
+    QVERIFY(popoutView);
+    const QUrl popoutUrl(QUrl(QStringLiteral("chrome-extension://")
+                              + id + popupPath
+                              + QStringLiteral("#/lock")));
+    popoutView->loadUrl(popoutUrl);
+    {
+        QElapsedTimer t;
+        t.start();
+        while (t.elapsed() < 30000) {
+            if (popoutView->url().scheme()
+                        == QLatin1String("chrome-extension")
+                    && eval(popoutView->page(),
+                            QStringLiteral("document.readyState"))
+                           .toString() == QLatin1String("complete"))
+                break;
+            QTest::qWait(250);
+        }
+    }
+    QTest::qWait(2500);
+    qWarning().noquote() << "P2 popout-url:" << popoutView->url().toString();
+    qWarning().noquote() << "P2 popout:"
+        << eval(popoutView->page(), rtProbe).toString();
+
+    // --- P3: windows.create end-to-end, exactly Bitwarden's call ----
+    // evaluate in the bubble popup: build the popout url like
+    // buildPopoutUrl does and hand it to chrome.windows.create.
+    const QVariant createReply = evalAsync(page, QStringLiteral(
+        "function(){"
+        "var u=new URL(chrome.runtime.getURL('popup/index.html#/add-cipher'));"
+        "u.searchParams.set('uilocation','popout');"
+        "return chrome.windows.create({type:'popup',focused:true,"
+        "width:400,height:630,url:u.toString()}).then(function(w){"
+        "return {built:u.toString(),win:w&&w.id,"
+        "tabs:(w&&w.tabs||[]).map(function(t){return t.url;})};});}()"));
+    qWarning().noquote() << "P3 create:" << createReply.toString();
+    // Find the spawned window and read what its tab committed, then
+    // probe the runtime surface inside it.
+    QTest::qWait(4000);
+    for (BrowserMainWindow *w : ExtensionEventHub::browsingWindows()) {
+        if (preWindows.contains(w) || w == popoutWin)
+            continue;
+        WebView *v = w->tabWidget() ? w->tabWidget()->webView(0)
+                                    : nullptr;
+        if (!v)
+            continue;
+        qWarning().noquote() << "P3 spawned tab url:"
+            << v->url().toString();
+        QTest::qWait(1500);
+        qWarning().noquote() << "P3 spawned rt:"
+            << eval(v->page(), rtProbe).toString();
+    }
+
+    // --- P4: setIcon path spellings ---------------------------------
+    qWarning().noquote() << "P4 setIcon-abs:"
+        << evalAsync(host->page(), QStringLiteral(
+            "chrome.action.setIcon({path:'/images/icon19_locked.png'})"
+            ".then(function(){return 'ok';},function(e){return 'err:'+String(e&&e.message||e);})"))
+            .toString();
+    qWarning().noquote() << "P4 setIcon-rel:"
+        << evalAsync(host->page(), QStringLiteral(
+            "chrome.action.setIcon({path:'images/icon19_locked.png'})"
+            ".then(function(){return 'ok';},function(e){return 'err:'+String(e&&e.message||e);})"))
+            .toString();
+    qWarning().noquote() << "P4 setIcon-map:"
+        << evalAsync(host->page(), QStringLiteral(
+            "chrome.action.setIcon({path:{'19':'/images/icon19.png','38':'/images/icon38.png'}})"
+            ".then(function(){return 'ok';},function(e){return 'err:'+String(e&&e.message||e);})"))
+            .toString();
+
+    // --- P5: executeScript coverage on a real http page -------------
+    QTcpServer fixture;
+    QVERIFY2(fixture.listen(QHostAddress::LocalHost),
+             "loopback fixture failed to listen");
+    QObject::connect(&fixture, &QTcpServer::newConnection, &fixture,
+                     [&fixture]() {
+        while (QTcpSocket *s = fixture.nextPendingConnection()) {
+            QObject::connect(s, &QTcpSocket::readyRead, s, [s]() {
+                s->readAll();
+                s->write("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n"
+                         "Content-Length: 80\r\nConnection: close\r\n\r\n"
+                         "<html><body><form><input name=u>"
+                         "<input type=password name=p></form></body></html>");
+                s->disconnectFromHost();
+            });
+        }
+    });
+    BrowserMainWindow *webWin =
+        BrowserApplication::instance()->newMainWindow();
+    QVERIFY(webWin && webWin->tabWidget());
+    WebView *webView = webWin->tabWidget()->webView(0);
+    QVERIFY(webView);
+    const QString fixtureUrl = QStringLiteral(
+        "http://127.0.0.1:%1/login").arg(fixture.serverPort());
+    webView->loadUrl(QUrl(fixtureUrl));
+    {
+        QElapsedTimer t;
+        t.start();
+        while (t.elapsed() < 15000) {
+            if (eval(webView->page(), QStringLiteral("document.readyState"))
+                    .toString() == QLatin1String("complete")
+                    && webView->url().host() == QLatin1String("127.0.0.1"))
+                break;
+            QTest::qWait(200);
+        }
+    }
+    QTest::qWait(2000);
+    // Resolve the fixture tab's chrome-side id through the shim and
+    // fire executeScript at it — the exact triggerAutofillScriptInjection
+    // shape.
+    qWarning().noquote() << "P5 execScript:"
+        << evalAsync(host->page(), QStringLiteral(
+            "chrome.tabs.query({}).then(function(tabs){"
+            "var t=tabs.filter(function(x){return (x.url||'').indexOf('127.0.0.1')>=0;})[0];"
+            "if(!t)return 'no-tab-found:'+tabs.length;"
+            "return chrome.scripting.executeScript({target:{tabId:t.id},"
+            "func:function(){return 41+1;}}).then(function(r){"
+            "return 'ok:'+JSON.stringify(r);},function(e){"
+            "return 'err:'+String(e&&e.message||e);});}())"))
+            .toString();
+
+    // --- P6/P7: extension resource loads from a web page ------------
+    // EXT28: the engine-level finding these probes established —
+    // QtWebEngine denies EVERY web-context chrome-extension resource
+    // load renderer-side (even interceptor-invisible) — is now
+    // architectural fact, so the shim never produces chrome-extension
+    // urls in content-script contexts at all.  These probes measure
+    // the replacement: arktos-extension serving.  P6 loads the
+    // overlay iframe + image through the serving scheme, P7 fetches.
+    const QString subframeProbe = QStringLiteral(
+        "(function(){"
+        "var out=[];"
+        "var pairs=[['menu-button','arktos-extension://%1/overlay/menu-button.html'],"
+        "['popup-index','arktos-extension://%1/popup/index.html'],"
+        "['icon38','arktos-extension://%1/images/icon38.png']];"
+        "pairs.forEach(function(pair){"
+        "var rec={name:pair[0],load:false,err:false,src:pair[1]};"
+        "out.push(rec);"
+        "var f=document.createElement('iframe');"
+        "f.onload=function(){rec.load=true;};"
+        "f.onerror=function(){rec.err=true;};"
+        "f.src=pair[1];"
+        "document.body.appendChild(f);"
+        "});"
+        "window.__subframeProbe='pending';"
+        "setTimeout(function(){"
+        "window.__subframeProbe=JSON.stringify(out);},2000);"
+        "return true;})()")
+        .arg(id);
+    webView->page()->runJavaScript(subframeProbe, [](const QVariant &) {});
+    // The img probe is the definitive resource-availability test:
+    // naturalWidth only reports for genuinely decoded pixels —
+    // blocked/error loads report 0 with no ambiguity (unlike the
+    // iframe load event, which error documents also fire).
+    webView->page()->runJavaScript(QStringLiteral(
+        "(function(){var im=new Image();"
+        "window.__imgProbe='pending';"
+        "im.onload=function(){window.__imgProbe='loaded:'+im.naturalWidth;};"
+        "im.onerror=function(){window.__imgProbe='error';};"
+        "im.src='arktos-extension://%1/images/icon38.png';"
+        "return true;})()").arg(id),
+        [](const QVariant &) {});
+    QTest::qWait(3200);
+    const QString imgResult = eval(webView->page(),
+                QStringLiteral("window.__imgProbe||'unset'"))
+               .toString();
+    qWarning().noquote() << "P6 subframes:"
+        << eval(webView->page(),
+                QStringLiteral("window.__subframeProbe||'unset'"))
+               .toString();
+    qWarning().noquote() << "P6 img:" << imgResult;
+    // The image MUST decode — this is the regression gate for the
+    // autofill icon (the overlay's visible surface).
+    QVERIFY2(imgResult.startsWith(QLatin1String("loaded:")),
+             qPrintable(QStringLiteral(
+                 "arktos-extension image serving broken: %1")
+                 .arg(imgResult)));
+    // fetch() probes — the same serving path through the network
+    // stack, both the listed asset and the overlay document.
+    const QString fetchResult =
+        evalAsync(webView->page(), QStringLiteral(
+            "Promise.all(["
+            "fetch('arktos-extension://%1/images/icon38.png')"
+            ".then(function(r){return 'icon:'+r.status;},function(e){return 'icon:err:'+String(e&&e.message||e);}),"
+            "fetch('arktos-extension://%1/overlay/menu-button.html')"
+            ".then(function(r){return 'menu:'+r.status;},function(e){return 'menu:err:'+String(e&&e.message||e);})"
+            "]).then(function(v){return v;})").arg(id))
+            .toString();
+    qWarning().noquote() << "P7 fetch:" << fetchResult;
+    QVERIFY2(fetchResult.contains(QLatin1String("icon:200")),
+             qPrintable(QStringLiteral(
+                 "arktos-extension fetch serving broken: %1")
+                 .arg(fetchResult)));
+
+    // --- teardown ---------------------------------------------------
+    frame->close();
+    view->deleteLater();
+    frame->deleteLater();
+    for (BrowserMainWindow *w : ExtensionEventHub::browsingWindows()) {
+        if (!preWindows.contains(w))
+            w->deleteLater();
+    }
+    QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    manager->setExtensionEnabled(id, false);
+    QTRY_VERIFY_WITH_TIMEOUT(!runtime->host(id), 20000);
+    manager->removeExtension(id);
+    QTest::qWait(500);
+    QDir(copyRoot).removeRecursively();
 }
 
 // ER06 — the lane's DECISION GATE, made executable.  The study's E3

@@ -96,10 +96,11 @@ const INTERSTITIAL_SCHEMES: [&str; 3] = [
 /// Schemes the engine or the registered scheme handlers serve —
 /// WebPage::isBrowserHandledScheme's set verbatim.  A navigation to
 /// anything else can only be serviced by the desktop (SEC02).
-const BROWSER_SCHEMES: [&str; 19] = [
+const BROWSER_SCHEMES: [&str; 20] = [
     "about",
     "abp",
     "arktos-cert-error",
+    "arktos-extension",
     "arktos-file",
     "arktos-http-warning",
     "arktos-resource",

@@ -20,6 +20,10 @@
 
 #include "schemeaccesshandler.h"
 
+#if QT_CONFIG(webengine_extensions)
+#include "extensionresourcehandler.h"
+#endif
+
 #include "fileaccesshandler.h"
 
 #include <qbuffer.h>
@@ -143,6 +147,9 @@ void SchemeAccessHandler::installInterstitialHandlers(QWebEngineProfile *profile
 
 void SchemeAccessHandler::registerUrlSchemes()
 {
+#if QT_CONFIG(webengine_extensions)
+    ExtensionResourceHandler::registerUrlScheme();
+#endif
     // file:// is a built-in scheme and cannot take a custom handler, so
     // directory listings are served on arktos-file:// instead (WebPage
     // redirects file:// directory navigations there).

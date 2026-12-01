@@ -24,6 +24,7 @@
 #include "browsermainwindow.h"
 #include "extensionbackgroundhost.h"
 #include "extensionshimbackend.h"
+#include "extensionresourcehandler.h"
 #include "browserpaths.h"
 #include "browserprofile.h"
 #include "networkaccessmanager.h"
@@ -1522,6 +1523,53 @@ bool ExtensionManager::isHostedOnlyBackground(const QString &dirPath)
     return !declaredManifestBytes(dirPath).isEmpty();
 }
 
+// BW27: `use_dynamic_url` in web_accessible_resources — with it,
+// Chromium serves the extension's web-accessible resources ONLY
+// under a per-session dynamic id, and Qt exposes no way to learn
+// that id.  The hosted runtime's chrome.runtime.getURL builds
+// static-id URLs everywhere, so every web-page-initiated resource
+// load — Bitwarden's inline-menu iframes, the notification bar, the
+// autofill icons — fails the gate and Chromium rewrites it to
+// chrome-extension://invalid/ (the exact field report).  The
+// doctored tree drops the flag: resources serve under the static id
+// the shimmed runtime resolves, matching every extension that
+// doesn't opt into dynamic ids.  The anti-fingerprinting benefit of
+// the dynamic id is moot in the hosted runtime either way — the
+// agent's presence on matched pages is already visible to the site.
+static void neutralizeDynamicUrls(QJsonObject &root)
+{
+    QJsonArray war = root.value(QStringLiteral(
+        "web_accessible_resources")).toArray();
+    if (war.isEmpty())
+        return;
+    bool changed = false;
+    for (int i = 0; i < war.size(); ++i) {
+        QJsonObject entry = war.at(i).toObject();
+        if (!entry.contains(QStringLiteral("use_dynamic_url")))
+            continue;
+        entry.remove(QStringLiteral("use_dynamic_url"));
+        war.replace(i, entry);
+        changed = true;
+    }
+    if (changed)
+        root.insert(QStringLiteral("web_accessible_resources"), war);
+}
+
+// Whether a manifest object still carries an active use_dynamic_url
+// declaration — the re-doctor trigger for trees written before the
+// strip existed.
+static bool declaresDynamicUrls(const QJsonObject &root)
+{
+    const QJsonArray war = root.value(QStringLiteral(
+        "web_accessible_resources")).toArray();
+    for (const QJsonValue &v : war) {
+        if (v.toObject().value(QStringLiteral("use_dynamic_url"))
+                .toBool())
+            return true;
+    }
+    return false;
+}
+
 // Writes the doctored pair in place — `background` out of
 // manifest.json, the declared bytes into the sidecar, then the
 // marker.  Call only on trees we own (staging copies, unpacked
@@ -1553,7 +1601,16 @@ static bool doctorExtensionDir(const QString &dirPath)
         strip.remove(QStringLiteral("content_scripts"));
         QJsonObject oldStrip = claimed;
         oldStrip.remove(QStringLiteral("background"));
-        markerOurs = (visObj == strip || visObj == oldStrip);
+        // BW27: trees doctored before the use_dynamic_url strip
+        // still carry the flag in their visible manifest — compare
+        // the normalized shapes so the pair is recognized as ours
+        // and re-doctored rather than re-sidecarred (which would
+        // overwrite the declared truth with the stripped output).
+        QJsonObject visNorm = visObj;
+        neutralizeDynamicUrls(visNorm);
+        neutralizeDynamicUrls(strip);
+        neutralizeDynamicUrls(oldStrip);
+        markerOurs = (visNorm == strip || visNorm == oldStrip);
         if (markerOurs)
             root = claimed;
     }
@@ -1576,6 +1633,10 @@ static bool doctorExtensionDir(const QString &dirPath)
     // the declared set itself (manifestJson() reads the sidecar), so
     // the engine-visible tree keeps none.
     root.remove(QStringLiteral("content_scripts"));
+    // BW27: the dynamic-id resource gate goes last so every path
+    // (fresh strip, re-doctor, marker restore) writes the same
+    // shape.  See neutralizeDynamicUrls for the mechanism.
+    neutralizeDynamicUrls(root);
 
     if (markerOurs && visObj == root)
         return true;   // already fully doctored
@@ -1628,9 +1689,15 @@ static bool hostedTreeNeedsDoctoring(const QString &dirPath)
         return false;                    // no declared truth to strip
     const QJsonObject declared =
         ExtensionManager::declaredManifestJson(dirPath);
-    return !declared.value(QLatin1String("content_scripts"))
+    if (!declared.value(QLatin1String("content_scripts"))
                 .toArray().isEmpty()
-        && visible.contains(QLatin1String("content_scripts"));
+            && visible.contains(QLatin1String("content_scripts")))
+        return true;
+    // BW27: a tree doctored before the use_dynamic_url strip still
+    // carries the flag — every web-page-initiated extension resource
+    // load fails the dynamic-id gate and rewrites to
+    // chrome-extension://invalid/ until the tree is re-written.
+    return declaresDynamicUrls(visible);
 }
 
 // Stages a doctored copy of a user extension dir under the cache —
@@ -2183,6 +2250,11 @@ void ExtensionManager::verifyInstalledIntegrity(QWebEngineProfile *profile)
                     reloadExtension(plain.id);
             }
         }
+        // EXT28: feed the arktos-extension resource server — content
+        // scripts address the tree through it for everything a real
+        // Chromium would serve via web_accessible_resources.
+        ExtensionResourceHandler::registerExtensionRoot(
+            info.id(), info.path());
         ProfileSettings settings(BrowserProfile::profileIdFor(profile));
         const QString pinned = settings.value(key).toString();
         const QString current =
