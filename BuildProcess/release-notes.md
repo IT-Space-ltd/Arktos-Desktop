@@ -1,3 +1,13 @@
+Arktos 1.4.5 — Bitwarden extension repairs.
+
+Three user-reported defects in the bundled Bitwarden password manager are fixed:
+
+- The inline autofill icon and menu now appear on login fields. Their root cause was an engine-level gap: QtWebEngine does not implement Chromium's web_accessible_resources serving, so every resource a content script tried to load (the inline menu iframe, images, overlay documents) was denied inside the renderer before ever reaching the network, and Chromium rewrites such failures to chrome-extension://invalid/ — the same rewrite behind the "add new login" flow landing on a chrome-extension://invalid/ page. The browser now serves extension files to web contexts itself through a dedicated arktos-extension:// scheme: content-script chrome.runtime.getURL() targets it transparently, overlay iframes embedded in pages load with full extension bindings and messaging, and fetches/images decode as they do in Chrome.
+- Bitwarden's toolbar/action icon updates again — chrome.action.setIcon rejected the absolute icon paths Bitwarden always passes (/images/berry19.png) as invalid.
+- The extension popup no longer creeps wider or truncates on the right with dead space on the left (most visible on macOS): the measurement logic read a width that circularly equaled the current viewport, ratcheting wider on every re-measure. It now measures real content overflow with hysteresis, so the popup keeps Bitwarden's intended fixed width.
+
+Experimental software, provided as is.
+
 Arktos 1.4.4 — settings reorganization, composed security tiers, app lock and the modern chrome recipe.
 
 Preferences is reorganized around user tasks rather than implementation modules: General, Search & Address Bar, Appearance, Tabs & Windows, Privacy & Security, Network, Passwords & Autofill, Downloads, Containers, Extensions & Scripts, Performance, Profiles & Sync and Advanced. Misplaced controls now have canonical homes, dense pages are split into semantic groups, profile/vault controls are consolidated with Sync, and advanced or compatibility-heavy sections collapse behind disclosure rows without removing expert controls. The visible sidebar order is now explicit and independent of the persisted internal page indexes.

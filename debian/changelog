@@ -1,3 +1,17 @@
+arktos (1.4.5) unstable; urgency=medium
+
+  * Bitwarden repairs: inline autofill icon/menu now render and the
+    add-new-login flow no longer lands on chrome-extension://invalid/
+    — extension resources are served to web contexts through a new
+    arktos-extension:// scheme after QtWebEngine's missing
+    web_accessible_resources support proved to be an engine-level gap.
+  * chrome.action.setIcon accepts absolute icon paths — Bitwarden's
+    action icon updates again.
+  * Extension popup sizing no longer ratchets wider/truncates on
+    macOS — measurement uses genuine content overflow.
+
+ -- IT-Space <info@it-space.hu>  Tue, 01 Dec 2026 14:00:00 +0100
+
 arktos (1.4.4) unstable; urgency=medium
 
   * Settings reorganization: task-first pages, explicit stable sidebar
