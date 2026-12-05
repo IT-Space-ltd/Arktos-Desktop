@@ -574,7 +574,7 @@ private:
     // extstorage/, 'session' is in-memory, 'managed' a never-written
     // read-only store.
     QJsonObject &storeFor(const QString &area);
-    QJsonObject loadStoreFile(const QString &area) const;
+    QJsonObject loadStoreFile(const QString &area);
     void flushStoreFile(const QString &area,
                         const QJsonObject &store);
     void persistArea(const QString &area);
@@ -629,8 +629,8 @@ private:
 
     QStringList m_notes;
     QStringList m_gaps;
-    QJsonObject m_manifest;         // invalid until manifestJson()
-    bool m_manifestLoaded = false;
+    mutable QJsonObject m_manifest; // invalid until manifestJson()
+    mutable bool m_manifestLoaded = false;
 
     // MD18: a requestUpdateCheck whose verdict is still in flight —
     // a second call answers 'throttled' like Chrome.

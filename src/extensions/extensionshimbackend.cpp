@@ -1521,7 +1521,7 @@ QString ExtensionShimBackend::storageDir() const
         QStringLiteral("extstorage")) + QLatin1Char('/') + safe;
 }
 
-QJsonObject ExtensionShimBackend::loadStoreFile(const QString &area) const
+QJsonObject ExtensionShimBackend::loadStoreFile(const QString &area)
 {
     // The read cap sits just above the 10 MB local-area quota — a
     // legitimately filled store must never refuse to load back.
@@ -1538,7 +1538,7 @@ QJsonObject ExtensionShimBackend::loadStoreFile(const QString &area) const
     if (file.size() <= cap && file.open(QIODevice::ReadOnly))
         return QJsonDocument::fromJson(file.readAll()).object();
     if (file.size() > cap)
-        const_cast<ExtensionShimBackend *>(this)->recordNote(
+        recordNote(
             QStringLiteral(
                 "chrome.storage.%1: on-disk store exceeds the %2-byte "
                 "load bound — treated as corrupt, starting empty")
@@ -3393,13 +3393,11 @@ QJsonObject ExtensionShimBackend::invokeAction(const QString &method,
 QJsonObject ExtensionShimBackend::manifestJson() const
 {
     if (!m_manifestLoaded) {
-        ExtensionShimBackend *self =
-            const_cast<ExtensionShimBackend *>(this);
-        self->m_manifestLoaded = true;
+        m_manifestLoaded = true;
         // BW02: hosted-only routing strips `background` from the
         // engine-visible manifest — getManifest() must still answer
         // what the extension actually declared.
-        self->m_manifest =
+        m_manifest =
             ExtensionManager::declaredManifestJson(m_extensionPath);
     }
     return m_manifest;
