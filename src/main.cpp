@@ -52,7 +52,6 @@
 #endif
 
 #include <QtCore/QCommandLineParser>
-#include <QtCore/QElapsedTimer>
 #include <QtCore/QFileInfo>
 #include <QtCore/QSettings>
 #include <QtCore/QTextStream>
@@ -97,12 +96,7 @@ int main(int argc, char **argv)
     if (prelaunchRc >= 0)
         return prelaunchRc;
 
-    // Zero-cost wall clock for the startup timeline.
-    QElapsedTimer perfTimer;
-    perfTimer.start();
-
     BrowserApplication application(argc, argv);
-    const qint64 appCtorMs = perfTimer.elapsed();
     StartupProfile::mark("BrowserApplication ctor");
 
     // A non-standalone run that could not take the single-instance
@@ -258,10 +252,11 @@ int main(int argc, char **argv)
     QWebEngineProfile *profile = harnessProfileId.isEmpty()
         ? BrowserApplication::webEngineProfile()
         : BrowserApplication::webEngineProfileFor(harnessProfileId);
-    CookieJar *cookieJar = CookieJar::instance(profile);
-    NetworkAccessManager *networkAccessManager =
-        BrowserApplication::networkAccessManager();
-    DownloadManager *downloadManager = BrowserApplication::downloadManager();
+    // Instantiate the profile-bound services the harness expects; the
+    // returned singletons are owned by the application.
+    (void)CookieJar::instance(profile);
+    (void)BrowserApplication::networkAccessManager();
+    (void)BrowserApplication::downloadManager();
 
     QMainWindow window;
     window.setWindowTitle(QStringLiteral("Arktos"));
