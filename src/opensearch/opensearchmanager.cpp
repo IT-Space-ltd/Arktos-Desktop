@@ -981,7 +981,7 @@ void OpenSearchManager::restoreEnginePrefs(ProfileSettings &settings)
 
     settings.endGroup();
 
-    if (!m_engines.contains(m_current) && m_engines.count() > 0)
+    if (!m_engines.contains(m_current) && !m_engines.isEmpty())
         m_current = m_engines.keys().at(0);
 
     emit currentEngineChanged();
@@ -1291,7 +1291,7 @@ void OpenSearchManager::resetSearchPreferences()
     // Compiled defaults mirroring load()'s fallbacks; a missing engine
     // falls back to the first available exactly like load() does.
     m_current = QLatin1String("DuckDuckGo");
-    if (!m_engines.contains(m_current) && m_engines.count() > 0)
+    if (!m_engines.contains(m_current) && !m_engines.isEmpty())
         m_current = m_engines.keys().at(0);
     m_privateEngine.clear();
     m_imageEngine.clear();

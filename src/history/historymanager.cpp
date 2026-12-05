@@ -615,8 +615,11 @@ void HistoryManager::noteHistoryUrlAdded(const QString &url)
 void HistoryManager::noteHistoryUrlRemoved(const QString &url)
 {
     auto it = m_urlNormCounts.find(QUrl(url).toString());
-    if (it != m_urlNormCounts.end() && --it.value() <= 0)
-        m_urlNormCounts.erase(it);
+    if (it != m_urlNormCounts.end()) {
+        --it.value();
+        if (it.value() <= 0)
+            m_urlNormCounts.erase(it);
+    }
 }
 
 void HistoryManager::updateHistoryEntry(const QUrl &url, const QString &title)

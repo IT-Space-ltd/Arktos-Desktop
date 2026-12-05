@@ -203,10 +203,10 @@ FileAccessHandler::ListingError FileAccessHandler::directoryListing(
             size = tr("%1 KB").arg(QString::number(list[i].size()/1024));
         modified = QLocale().toString(list[i].lastModified(), QLocale::ShortFormat);
 
-        QString classes;
+        QString rowClasses;
         if (list[i].isHidden())
-            classes = QLatin1String(" class=\"hidden\"");
-        dirlist += row.arg(classes).arg(link.arg(className).arg(addr).arg(list[i].fileName().toHtmlEscaped())).arg(size).arg(modified);
+            rowClasses = QLatin1String(" class=\"hidden\"");
+        dirlist += row.arg(rowClasses).arg(link.arg(className).arg(addr).arg(list[i].fileName().toHtmlEscaped())).arg(size).arg(modified);
     }
 
     html = html.arg(classes).arg(dirlist).arg(tr("Show Hidden Files"));

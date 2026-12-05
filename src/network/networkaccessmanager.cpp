@@ -274,7 +274,7 @@ QString NetworkAccessManager::certToFormattedString(QSslCertificate cert)
     message << tr("Valid until: %1").arg(cert.expiryDate().toString());
 
     QMultiMap<QSsl::AlternativeNameEntryType, QString> names = cert.subjectAlternativeNames();
-    if (names.count() > 0) {
+    if (!names.isEmpty()) {
         QString list;
         list += QLatin1String("<br />");
         list += tr("Alternate Names:");
