@@ -309,8 +309,8 @@ void AdBlockDialog::repopulateSubscriptions()
             subscription->title(), subscription->location().toString());
         item->setToolTip(0, SafeText::escaped(tip));
         item->setStatusTip(0, SafeText::escaped(tip));
-        item->setData(0, Qt::UserRole, QVariant::fromValue(
-            reinterpret_cast<qintptr>(subscription)));
+        item->setData(0, Qt::UserRole,
+                      QVariant::fromValue(static_cast<QObject *>(subscription)));
         // CA12/M3: the enable affordance is a real checkbox, not the
         // style-painted indicator — toggling writes CheckStateRole,
         // so itemChanged -> setEnabled flows unchanged.
@@ -330,16 +330,16 @@ AdBlockSubscription *AdBlockDialog::selectedSubscription() const
     QTreeWidgetItem *item = subscriptionsTree->currentItem();
     if (!item)
         return nullptr;
-    return reinterpret_cast<AdBlockSubscription*>(static_cast<qintptr>(
-        item->data(0, Qt::UserRole).value<qintptr>()));
+    return qobject_cast<AdBlockSubscription *>(
+        item->data(0, Qt::UserRole).value<QObject *>());
 }
 
 void AdBlockDialog::selectSubscription(AdBlockSubscription *subscription)
 {
     for (int i = 0; i < subscriptionsTree->topLevelItemCount(); ++i) {
         QTreeWidgetItem *item = subscriptionsTree->topLevelItem(i);
-        if (reinterpret_cast<AdBlockSubscription*>(static_cast<qintptr>(
-                item->data(0, Qt::UserRole).value<qintptr>()))
+        if (qobject_cast<AdBlockSubscription *>(
+                item->data(0, Qt::UserRole).value<QObject *>())
             == subscription) {
             subscriptionsTree->setCurrentItem(item);
             subscriptionsTree->scrollToItem(item);
@@ -354,8 +354,8 @@ void AdBlockDialog::subscriptionItemChanged(QTreeWidgetItem *item,
     if (m_refreshing || column != 0 || !item)
         return;
     AdBlockSubscription *subscription =
-        reinterpret_cast<AdBlockSubscription*>(static_cast<qintptr>(
-            item->data(0, Qt::UserRole).value<qintptr>()));
+        qobject_cast<AdBlockSubscription *>(
+            item->data(0, Qt::UserRole).value<QObject *>());
     if (!subscription)
         return;
     // setEnabled emits rulesChanged; m_refreshing keeps the repopulate

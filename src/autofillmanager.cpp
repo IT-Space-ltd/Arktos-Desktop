@@ -1086,8 +1086,8 @@ void AutoFillManager::promptToSaveAddress(const Address &candidate)
 bool AutoFillManager::promptToSave(const QUrl &url)
 {
     QMessageBox messageBox;
-    messageBox.setText(tr("<b>Would you like to save this password?</b><br> \
-    To review passwords you have saved and remove them, open the AutoFill panel of preferences."));
+    messageBox.setText(tr("<b>Would you like to save this password?</b><br> "
+                          "To review passwords you have saved and remove them, open the AutoFill panel of preferences."));
     messageBox.addButton(tr("Never for this site"), QMessageBox::DestructiveRole);
     messageBox.addButton(tr("Not now"), QMessageBox::RejectRole);
     messageBox.addButton(QMessageBox::Yes);
