@@ -765,7 +765,7 @@ void BrowserApplication::postLaunch()
     StartupProfile::mark("postLaunch: settings applied");
 
     // newMainWindow() needs to be called in main() for this to happen
-    if (m_mainWindows.count() > 0) {
+    if (!m_mainWindows.isEmpty()) {
         const QString url = argumentUrl();
 
         if (isTorMode()) {

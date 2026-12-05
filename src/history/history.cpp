@@ -202,7 +202,7 @@ bool HistoryModel::removeRows(int row, int count, const QModelIndex &parent)
     return true;
 }
 
-#define MOVEDROWS 15
+constexpr int MOVEDROWS = 15;
 
 /*
     Maps the first bunch of items of the source model to the root
@@ -373,7 +373,7 @@ bool HistoryMenu::prePopulated()
 
 void HistoryMenu::postPopulated()
 {
-    if (m_history->history().count() > 0)
+    if (!m_history->history().isEmpty())
         addSeparator();
 
     QAction *showAllAction = new QAction(tr("Show All History"), this);
@@ -611,7 +611,7 @@ QModelIndex HistoryFilterModel::mapFromSource(const QModelIndex &sourceIndex) co
 
     int sourceOffset = sourceModel()->rowCount() - sourceIndex.row();
 
-    QList<HistoryData>::iterator pos = std::lower_bound(m_filteredRows.begin(),
+    auto pos = std::lower_bound(m_filteredRows.begin(),
         m_filteredRows.end(), HistoryData(sourceOffset, -1));
 
     if (pos == m_filteredRows.end() || *pos != HistoryData(sourceOffset, -1))
@@ -652,7 +652,7 @@ void HistoryFilterModel::load() const
             m_historyHash.insert(url, sourceOffset);
         } else {
             // we already know about this url: just increment its frecency score
-            QList<HistoryData>::iterator pos = std::lower_bound(m_filteredRows.begin(),
+            auto pos = std::lower_bound(m_filteredRows.begin(),
                 m_filteredRows.end(), HistoryData(m_historyHash[url], -1));
             Q_ASSERT(pos != m_filteredRows.end()
                      && *pos == HistoryData(m_historyHash[url], -1));
@@ -964,11 +964,11 @@ QModelIndex HistoryTreeModel::mapFromSource(const QModelIndex &sourceIndex) cons
     if (m_sourceRowCache.isEmpty())
         rowCount(QModelIndex());
 
-    QList<int>::iterator it;
-    it = std::lower_bound(m_sourceRowCache.begin(), m_sourceRowCache.end(), sourceIndex.row());
-    if (*it != sourceIndex.row())
-        --it;
-    int dateRow = qMax(0, int(it - m_sourceRowCache.begin()));
+    auto it = std::upper_bound(m_sourceRowCache.begin(), m_sourceRowCache.end(), sourceIndex.row());
+    if (it == m_sourceRowCache.begin())
+        return QModelIndex();
+    --it;
+    int dateRow = int(it - m_sourceRowCache.begin());
     int row = sourceIndex.row() - m_sourceRowCache.at(dateRow);
     return createIndex(row, sourceIndex.column(), quintptr(dateRow) + 1);
 }
@@ -1009,26 +1009,27 @@ void HistoryTreeModel::sourceRowsRemoved(const QModelIndex &parent, int start, i
     }
     Q_UNUSED(parent); // Avoid warnings when compiling release
     Q_ASSERT(!parent.isValid());
-    if (!m_sourceRowCache.isEmpty())
-    for (int i = end; i >= start;) {
-        QList<int>::iterator it;
-        it = std::lower_bound(m_sourceRowCache.begin(), m_sourceRowCache.end(), i);
-        if (*it != i)
+    if (!m_sourceRowCache.isEmpty()) {
+        for (int i = end; i >= start;) {
+            auto it = std::upper_bound(m_sourceRowCache.begin(), m_sourceRowCache.end(), i);
+            if (it == m_sourceRowCache.begin())
+                break;
             --it;
-        int row = qMax(0, int(it - m_sourceRowCache.begin()));
-        int offset = m_sourceRowCache[row];
-        QModelIndex dateParent = index(row, 0);
-        // If we can remove all the rows in the date do that and skip over them
-        int rc = rowCount(dateParent);
-        if (i - rc + 1 == offset && start <= i - rc + 1) {
-            m_sourceRowCache.removeAt(row);
-            i -= rc + 1;
-        } else {
-            ++row;
-            --i;
+            int row = qMax(0, int(it - m_sourceRowCache.begin()));
+            int offset = m_sourceRowCache[row];
+            QModelIndex dateParent = index(row, 0);
+            // If we can remove all the rows in the date do that and skip over them
+            int rc = rowCount(dateParent);
+            if (i - rc + 1 == offset && start <= i - rc + 1) {
+                m_sourceRowCache.removeAt(row);
+                i -= rc + 1;
+            } else {
+                ++row;
+                --i;
+            }
+            for (int j = row; j < m_sourceRowCache.count(); ++j)
+                --m_sourceRowCache[j];
         }
-        for (int j = row; j < m_sourceRowCache.count(); ++j)
-            --m_sourceRowCache[j];
     }
     if (removingDown) {
         endRemoveRows();

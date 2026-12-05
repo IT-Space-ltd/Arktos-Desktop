@@ -155,7 +155,7 @@ constexpr int kUpdateDownloadTimeoutMs = 60000;
 // EXT05: update fetches are https-only.  Loopback http stays allowed
 // so local fixtures and dev servers keep working — a remote http URL
 // is refused at fetch time, not just at parse.
-static bool isFetchableUpdateUrl(const QUrl &url)
+bool isFetchableUpdateUrl(const QUrl &url)
 {
     if (url.scheme() == QLatin1String("https"))
         return true;
@@ -177,7 +177,7 @@ static bool isFetchableUpdateUrl(const QUrl &url)
 // When the runtime is off (ARKTOS_EXTHOST_OFF) nothing is served
 // and the raw engine verdict stands — a scripting-requiring
 // extension stays NotSupported.
-static void regradeManifestForRuntime(ExtensionManager::Manifest *manifest)
+void regradeManifestForRuntime(ExtensionManager::Manifest *manifest)
 {
     if (qEnvironmentVariableIsSet("ARKTOS_EXTHOST_OFF"))
         return;

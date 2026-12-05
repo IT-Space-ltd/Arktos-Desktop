@@ -160,5 +160,6 @@ void ExtensionResourceHandler::requestStarted(QWebEngineUrlRequestJob *job)
 namespace {
 struct ExtSchemeRegistrar {
     ExtSchemeRegistrar() { ExtensionResourceHandler::registerUrlScheme(); }
-} extSchemeRegistrar;
+};
+ExtSchemeRegistrar extSchemeRegistrar;
 }
