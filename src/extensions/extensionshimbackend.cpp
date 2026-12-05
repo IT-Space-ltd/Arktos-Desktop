@@ -585,6 +585,8 @@ int s_bmApiDepth = 0;
 struct BmApiSuppress {
     BmApiSuppress() { ++s_bmApiDepth; }
     ~BmApiSuppress() { --s_bmApiDepth; }
+    BmApiSuppress(const BmApiSuppress &) = delete;
+    BmApiSuppress &operator=(const BmApiSuppress &) = delete;
 };
 
 void bmBroadcast(const QString &name, const QJsonArray &eventArgs)
@@ -772,6 +774,8 @@ int s_histApiDepth = 0;
 struct HistApiSuppress {
     HistApiSuppress() { ++s_histApiDepth; }
     ~HistApiSuppress() { --s_histApiDepth; }
+    HistApiSuppress(const HistApiSuppress &) = delete;
+    HistApiSuppress &operator=(const HistApiSuppress &) = delete;
 };
 
 void histBroadcast(const QString &name, const QJsonArray &eventArgs)
