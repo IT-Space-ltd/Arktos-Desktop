@@ -424,10 +424,11 @@ void TabWidget::currentChanged(int index)
         }
         // TABS12: the window title follows the rename override too.
         emit setCurrentTitle(tabDisplayTitle(index));
-        if (foreign)
+        if (foreign) {
             emit loadProgress(foreign->progress());
-        else
+        } else {
             emit loadProgress(100);
+        }
         emit showStatusBarMessage(QString());
         if (QWidget *page = widget(index))
             page->setFocus();
@@ -966,7 +967,7 @@ void TabWidget::ensureLineEditCompleter()
     // supplied as a provider so the shared completion model never
     // depends on TabWidget.
     omniboxModel->setTabEntryProvider(
-        [this]() -> QList<OmniboxCompletionModel::TabEntry> {
+        [this]() {
         QList<OmniboxCompletionModel::TabEntry> entries;
         for (int i = 0; i < count(); ++i) {
             OmniboxCompletionModel::TabEntry entry;
@@ -4738,8 +4739,8 @@ QUrl TabWidget::guessUrlFromStringCpp(const QString &string, bool privateContext
     // SRCH04/PTAB01: private contexts (the app-global flag, tor mode
     // and per-tab private browsing) search through the configured
     // private engine.
-    const auto fallbackUrl = [search, &trimmed, privateContext, manager]() -> QUrl {
-        const auto engineSearch = [&trimmed, privateContext, manager]() -> QUrl {
+    const auto fallbackUrl = [search, &trimmed, privateContext, manager]() {
+        const auto engineSearch = [&trimmed, privateContext, manager]() {
             // SRCH07/SRCH09/SRCH11: stale or broken engine state resolves
             // through the shared rescue — a missing context engine
             // degrades to the bundled DuckDuckGo descriptor, an
@@ -4924,9 +4925,9 @@ void TabWidget::loadSettings()
 /*
     Replace the openIn behavior with the behavior the user wants.
 
-    // ctrl open in new tab
-    // ctrl-shift open in new tab and select
-    // ctrl-alt open in new window
+    ctrl open in new tab
+    ctrl-shift open in new tab and select
+    ctrl-alt open in new window
  */
 TabWidget::OpenUrlIn TabWidget::modifyWithUserBehavior(OpenUrlIn tab) {
     BrowserApplication *application = BrowserApplication::instance();
