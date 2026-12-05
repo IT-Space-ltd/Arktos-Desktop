@@ -209,7 +209,8 @@ FileAccessHandler::ListingError FileAccessHandler::directoryListing(
         dirlist += row.arg(rowClasses).arg(link.arg(className).arg(addr).arg(list[i].fileName().toHtmlEscaped())).arg(size).arg(modified);
     }
 
-    html = html.arg(classes).arg(dirlist).arg(tr("Show Hidden Files"));
+    html = html.arg(classes).arg(dirlist).arg(tr("Show Hidden Files"))
+        .arg(tr("Name")).arg(tr("Size")).arg(tr("Modified"));
     // THEME01: follow the chrome palette — the listing is generated
     // chrome, not web content.
     BrowserTheme::decorateInternalPage(html);
