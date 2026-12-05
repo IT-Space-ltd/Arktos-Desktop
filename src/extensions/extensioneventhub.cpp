@@ -659,9 +659,9 @@ WebView *ExtensionEventHub::viewForRequest(const QUrl &url,
     return nullptr;
 }
 
-bool ExtensionEventHub::tracked(const WebView *view) const
+bool ExtensionEventHub::tracked(WebView *view) const
 {
-    return m_tabs.contains(const_cast<WebView *>(view));
+    return m_tabs.contains(view);
 }
 
 void ExtensionEventHub::noteNavTarget(WebView *view, WebView *source)

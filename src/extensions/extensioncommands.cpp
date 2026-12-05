@@ -324,7 +324,7 @@ void ExtensionCommandRegistry::trigger(
     WebView *view = nullptr;
     if (window && window->tabWidget())
         view = window->tabWidget()->currentWebView();
-    if (ExtensionEventHub::trackable(view)) {
+    if (window && window->tabWidget() && ExtensionEventHub::trackable(view)) {
         tab = ExtensionShimBackend::tabObject(
             view, window->tabWidget()->webViewIndex(view),
             ExtensionShimBackend::windowIdFor(window));

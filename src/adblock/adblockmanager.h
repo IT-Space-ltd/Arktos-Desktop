@@ -112,9 +112,9 @@ public:
     // called by BrowserProfile::releasePersona on profile delete.
     static void releaseFor(const QString &profileId);
     QString profileId() const { return m_profileId; }
-    bool isEnabled() const;
+    bool isEnabled();
 
-    QList<AdBlockSubscription*> subscriptions() const;
+    QList<AdBlockSubscription*> subscriptions();
     void removeSubscription(AdBlockSubscription *subscription);
     void addSubscription(AdBlockSubscription *subscription);
 
@@ -125,7 +125,7 @@ public:
     // subscription when missing and re-enables a disabled one; ticking
     // the preset box is the user's explicit consent to download remote
     // lists (TELEM01), so consent is granted and a fetch is kicked.
-    AdBlockSubscription *subscriptionForLocation(const QUrl &location) const;
+    AdBlockSubscription *subscriptionForLocation(const QUrl &location);
     AdBlockSubscription *subscribeRemoteList(const QUrl &location,
                                              const QString &title);
 

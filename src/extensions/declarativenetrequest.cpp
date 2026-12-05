@@ -922,9 +922,14 @@ DeclarativeNetRequest::ExtState &DeclarativeNetRequest::ensureLoaded(
                      QStringLiteral("dynamicRules")).toArray()) {
                 Rule r;
                 QString err;
-                if (v.isObject()
-                        && parseRule(v.toObject(), QStringLiteral("_dynamic"),
-                                     SourceDynamic, order++, &r, &err))
+                bool parsed = false;
+                if (v.isObject()) {
+                    const int ruleOrder = order;
+                    ++order;
+                    parsed = parseRule(v.toObject(), QStringLiteral("_dynamic"),
+                                       SourceDynamic, ruleOrder, &r, &err);
+                }
+                if (parsed)
                     st.dynamicRules.append(r);
                 else
                     emit noteRecorded(QStringLiteral(

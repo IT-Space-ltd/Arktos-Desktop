@@ -178,7 +178,7 @@ public:
     // — the watcher reports Chrome's tabId -1 for them.
     WebView *viewForRequest(const QUrl &url, bool isMainFrame,
                             const QUrl &firstParty) const;
-    bool tracked(const WebView *view) const;
+    bool tracked(WebView *view) const;
     // Installs the subresource-completion probe (data/extresprobe.js)
     // on every tracked page that lacks it — driven by the watcher
     // when the first webRequest subscription lands.  The script

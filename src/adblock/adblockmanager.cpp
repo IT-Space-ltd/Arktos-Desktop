@@ -121,12 +121,10 @@ void AdBlockManager::releaseFor(const QString &profileId)
     delete manager.data();
 }
 
-bool AdBlockManager::isEnabled() const
+bool AdBlockManager::isEnabled()
 {
-    if (!m_loaded) {
-        AdBlockManager *that = const_cast<AdBlockManager*>(this);
-        that->load();
-    }
+    if (!m_loaded)
+        load();
     return m_enabled;
 }
 
@@ -497,12 +495,10 @@ AdBlockSubscription *AdBlockManager::customRules()
     return customAdBlockSubscription;
 }
 
-QList<AdBlockSubscription*> AdBlockManager::subscriptions() const
+QList<AdBlockSubscription*> AdBlockManager::subscriptions()
 {
-    if (!m_loaded) {
-        AdBlockManager *that = const_cast<AdBlockManager*>(this);
-        that->load();
-    }
+    if (!m_loaded)
+        load();
     return m_subscriptions;
 }
 
@@ -534,7 +530,7 @@ void AdBlockManager::addSubscription(AdBlockSubscription *subscription)
 }
 
 AdBlockSubscription *AdBlockManager::subscriptionForLocation(
-        const QUrl &location) const
+        const QUrl &location)
 {
     const QList<AdBlockSubscription*> list = subscriptions();
     for (AdBlockSubscription *subscription : list) {

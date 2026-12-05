@@ -949,8 +949,11 @@ void ExtensionManager::setExtensionEnabled(const QString &id, bool enabled)
                     findById(engine.data(), id);
                 const bool settled = current.id().isEmpty()
                     || current.isEnabled() == enabled;
-                if (!settled && ++*tries < 40)
-                    return;
+                if (!settled) {
+                    ++*tries;
+                    if (*tries < 40)
+                        return;
+                }
                 poll->stop();
                 poll->deleteLater();
                 // EXT12: a fresh enable re-measures — clear the stale
