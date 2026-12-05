@@ -2387,13 +2387,11 @@ QVariant DownloadModel::data(const QModelIndex &index, int role) const
     // The row is rendered by an index widget, so DisplayRole stays
     // empty; assistive tools still get the file name and status.
     if (role == Qt::AccessibleTextRole) {
-        DownloadItem *item = m_downloadManager->m_downloads.at(index.row());
         const QString info = item->downloadInfoLabel->text();
         return info.isEmpty() ? item->fileNameLabel->text()
                               : QString(item->fileNameLabel->text() + QLatin1String(", ") + info);
     }
     if (role == Qt::AccessibleDescriptionRole) {
-        DownloadItem *item = m_downloadManager->m_downloads.at(index.row());
         return tr("Download %1 to %2").arg(item->m_url.toString(),
                                            item->m_outputFileName);
     }
