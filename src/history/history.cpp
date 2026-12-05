@@ -211,7 +211,7 @@ HistoryMenuModel::HistoryMenuModel(HistoryTreeModel *sourceModel, QObject *paren
     : QAbstractProxyModel(parent)
     , m_treeModel(sourceModel)
 {
-    setSourceModel(sourceModel);
+    QAbstractProxyModel::setSourceModel(sourceModel);
 }
 
 int HistoryMenuModel::bumpedRows() const

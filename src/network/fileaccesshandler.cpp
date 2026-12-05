@@ -125,11 +125,11 @@ static QString cssLinkClass(const QIcon &icon, int size = 32)
     // cacheKey() returns the different values for the same icons on my Windows
     // box (tested with XP). Thus, the checksum of the actual text of the CSS class
     // is used for the class name.
-    QString data = QLatin1String("a.%3 {\n\
-  padding-left: %1px;\n\
-  background: transparent url(data:image/png;base64,%2) no-repeat center left;\n\
-  font-weight: bold;\n\
-}\n");
+    QString data = QLatin1String("a.%3 {\n"
+                                 "  padding-left: %1px;\n"
+                                 "  background: transparent url(data:image/png;base64,%2) no-repeat center left;\n"
+                                 "  font-weight: bold;\n"
+                                 "}\n");
     QPixmap pixmap = icon.pixmap(QSize(size, size));
     QBuffer imageBuffer;
     imageBuffer.open(QBuffer::ReadWrite);

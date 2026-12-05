@@ -325,7 +325,7 @@ ExtensionManager::ExtensionManager(const QString &profileId, QObject *parent)
     connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit,
             this, [this]() {
         m_healthQueue.clear();
-        delete m_healthPage;
+        delete m_healthPage.data();
     });
 }
 
@@ -356,7 +356,7 @@ void ExtensionManager::releaseFor(const QString &profileId)
     // wrong persona's store is worse than leaking it.
     if (!BrowserPaths::isProfileId(profileId))
         return;
-    delete extensionManagers().take(profileId);
+    delete extensionManagers().take(profileId).data();
 }
 
 bool ExtensionManager::isSupported()

@@ -445,7 +445,7 @@ void ExtensionActionBar::openPopup(const QString &id, const QUrl &popupUrl,
         m_popup->close();
         return;
     }
-    delete m_popup;
+    delete m_popup.data();
 
     // EXT12: an extension measured dead would open its action popup
     // on a spinner that never finishes (the engine serves the

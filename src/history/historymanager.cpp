@@ -354,7 +354,7 @@ void HistoryManager::releaseFor(const QString &profileId)
     // wrong persona's store is worse than leaking it.
     if (!BrowserPaths::isProfileId(profileId))
         return;
-    delete historyManagers().take(profileId);
+    delete historyManagers().take(profileId).data();
 }
 
 HistoryManager::~HistoryManager()

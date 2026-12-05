@@ -1507,7 +1507,7 @@ void DownloadManager::releaseFor(const QString &profileId)
     // wrong persona's store is worse than leaking it.
     if (!BrowserPaths::isProfileId(profileId))
         return;
-    delete downloadManagers().take(profileId);
+    delete downloadManagers().take(profileId).data();
 }
 
 bool DownloadManager::downloadPendingForProfile(const DownloadItem *item,
