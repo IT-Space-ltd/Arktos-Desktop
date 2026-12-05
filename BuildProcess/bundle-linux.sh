@@ -15,7 +15,7 @@
 #     share/                    app .qm, useragents.xml, desktop file, icons, man
 #
 # Usage:  ./BuildProcess/bundle-linux.sh [output-dir]
-# Env:    QTDIR (defaults to ~/Qt/6.12.0/gcc_64), ARKTOS_VERSION (default 1.4.6),
+# Env:    QTDIR (defaults to ~/Qt/6.12.0/gcc_64), ARKTOS_VERSION (default 1.4.7),
 #         ARKTOS_BUNDLE_JOBS (make parallelism when a build is needed).
 #
 # The bundle is verified by .devin/check-bundle.sh.
@@ -25,7 +25,7 @@ set -euo pipefail
 SRCROOT="$(cd "$(dirname "$0")/.." && pwd)"
 QTDIR="${QTDIR:-$HOME/Qt/6.12.0/gcc_64}"
 ARCH="$(uname -m)"
-VER="${ARKTOS_VERSION:-1.4.6}"
+VER="${ARKTOS_VERSION:-1.4.7}"
 OUT="${1:-$SRCROOT/dist/Arktos-$VER-linux-$ARCH}"
 
 if [ ! -x "$SRCROOT/build-cmake/arktos" ]; then

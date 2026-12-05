@@ -45,7 +45,7 @@
 %global debug_package %{nil}
 
 Name:           arktos
-Version:        1.4.6
+Version:        1.4.7
 # openSUSE convention: Release 0, the build service increments it.
 Release:        0
 Summary:        Experimental Qt 6 / QtWebEngine web browser
@@ -214,6 +214,12 @@ rm -rf "%{buildroot}"
 %license /usr/share/doc/arktos/LICENSE.GPL3
 
 %changelog
+* Sat Dec 05 2026 Arktos Developers <devin@cognition.ai>
+- Arktos 1.4.7: project-wide SonarLint correctness, ownership,
+  const-correctness and accessibility hardening; internal pages and
+  generated directory listings gain accessibility metadata and table
+  structure; rpm/flatpak packaging fallback versions aligned.
+
 * Tue Dec 01 2026 Arktos Developers <devin@cognition.ai>
 - Arktos 1.4.6: preserve extension identities across doctoring-triggered
   reloads, reconcile duplicate/missing installed extension copies at

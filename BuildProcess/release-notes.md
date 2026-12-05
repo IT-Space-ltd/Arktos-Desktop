@@ -1,3 +1,14 @@
+Arktos 1.4.7 — static-analysis correctness and accessibility hardening.
+
+This maintenance release applies the first project-wide SonarLint review of the desktop browser. The actionable findings are fixed; the remaining reports were manually triaged as Qt ownership false positives, deliberate compatibility behavior, or low-value style/modernization noise.
+
+- Correctness hardening removes null-sensitive extension dispatch assumptions, side effects inside short-circuited expressions, misleading conditional control flow, narrowing integer conversions, and strict-aliasing/alignment-unsafe app-lock salt generation.
+- Ownership and type safety are tightened across extension, adblock, history, download and tab code: suppression RAII guards are noncopyable, guarded object deletion is explicit, adblock subscription handles are type-safe, lazy extension state no longer abuses const_cast, and tab-group identity keys are const-correct.
+- Internal error, not-found and directory-listing pages have better accessibility metadata, labels and table structure. Generated directory listings now expose translated Name/Size/Modified table headers for assistive technology.
+- Outbound documentation links use HTTPS, and RPM/flatpak packaging fallback versions are aligned so future artifacts cannot inherit stale package labels.
+
+Experimental software, provided as is.
+
 Arktos 1.4.6 — extension identity, lifecycle and Bitwarden repairs.
 
 This release supersedes the unpublished 1.4.5 line and includes its Bitwarden fixes as well as two additional extension-manager repairs:

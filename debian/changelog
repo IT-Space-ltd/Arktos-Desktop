@@ -1,3 +1,18 @@
+arktos (1.4.7) unstable; urgency=medium
+
+  * Project-wide SonarLint review: fixed the actionable correctness,
+    ownership, const-correctness and accessibility findings in the C++
+    sources and internal web assets.
+  * Hardened extension dispatch, short-circuit logic, app-lock salt
+    generation, guarded object cleanup and adblock subscription type
+    handling.
+  * Internal error/not-found pages and generated directory listings
+    gain accessibility metadata, labels and translated table headers.
+  * Packaging fallback versions aligned across rpm and flatpak helper
+    paths.
+
+ -- IT-Space <info@it-space.hu>  Sat, 05 Dec 2026 08:00:00 +0100
+
 arktos (1.4.6) unstable; urgency=medium
 
   * Extension action duplication fixed: hosted staged trees doctor in

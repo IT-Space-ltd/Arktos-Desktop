@@ -32,7 +32,7 @@
 # sandbox build). `--clean` instead exports `git archive HEAD`, proving
 # the committed tree is what a flathub-style build would see.
 #
-# Env: ARKTOS_PKG_JOBS (default 2), ARKTOS_VERSION (default 1.4.6),
+# Env: ARKTOS_PKG_JOBS (default 2), ARKTOS_VERSION (default 1.4.7),
 #      ARKTOS_FLAVOR (servo|noservo, default servo),
 #      ARKTOS_PKG_STATE overrides the flatpak-builder state dir (download
 #      + module cache — point it at a prior build's state to reuse it),
@@ -43,7 +43,7 @@ set -euo pipefail
 
 SRCROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILDER=org.flatpak.Builder
-VER="${ARKTOS_VERSION:-1.4.6}"
+VER="${ARKTOS_VERSION:-1.4.7}"
 JOBS="${ARKTOS_PKG_JOBS:-2}"
 BUILDTOP="$SRCROOT/flatpak/.build"
 STATE="${ARKTOS_PKG_STATE:-$BUILDTOP/state}"  # flatpak-builder state (dl/module cache)

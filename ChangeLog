@@ -1,3 +1,24 @@
+1.4.7 — Static-analysis correctness and accessibility hardening
+- Completed a project-wide SonarLint review of the C++ sources and
+  internal web assets, fixing the actionable findings in separate
+  reviewable commits while leaving established Qt ownership idioms and
+  deliberate compatibility behavior intact.
+- Correctness hardening: removed null-sensitive extension dispatch
+  assumptions, short-circuit expression side effects, misleading
+  control flow, narrowing integer conversions, and strict-aliasing /
+  alignment-unsafe app-lock salt generation.
+- Ownership and type safety: extension API suppression guards are
+  noncopyable, QPointer-based cleanup is explicit, adblock subscription
+  handles are type-safe, lazy extension state is honestly mutable, and
+  tab-group membership keys are const-correct.
+- Accessibility: internal error and informational pages now carry
+  document metadata, labels and titles; generated directory listings
+  expose translated table headers; download accessible text no longer
+  uses shadowed row state.
+- Packaging metadata is aligned across RPM, flatpak and platform
+  fallback version paths so 1.4.x artifacts cannot be mislabeled by a
+  stale packaging default.
+
 1.4.6 — Extension identity and lifecycle repairs
 - Duplicate extension action buttons fixed: reloading a hosted staged
   extension now doctors the same engine-visible tree in place, preserving
