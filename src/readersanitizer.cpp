@@ -300,7 +300,7 @@ bool isVoidKeep(const QString &name)
 // exactly this set (kept minus HTML leaves the SVG/MathML
 // vocabulary), so the table lives once here rather than as a second
 // driftable copy.
-static const QSet<QString> &keptHtmlTags()
+const QSet<QString> &keptHtmlTags()
 {
     static const QSet<QString> tags = {
         // flow / phrasing

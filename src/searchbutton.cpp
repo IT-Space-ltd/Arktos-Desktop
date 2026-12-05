@@ -33,7 +33,7 @@ SearchButton::SearchButton(QWidget *parent)
     setFocusPolicy(Qt::NoFocus);
     setCursor(Qt::ArrowCursor);
     setAccessibleName(tr("Search"));
-    setMinimumSize(sizeHint());
+    setMinimumSize(SearchButton::sizeHint());
 }
 
 QSize SearchButton::sizeHint() const
@@ -88,11 +88,11 @@ QImage SearchButton::generateSearchImage(bool dropDown)
         // draw the dropdown triangle
         QPainterPath dropPath;
         dropPath.arcMoveTo(circle, 320);
-        QPointF currentPosition = dropPath.currentPosition();
-        currentPosition = QPointF(currentPosition.x() + 2, currentPosition.y() + 0.5);
-        dropPath.moveTo(currentPosition);
-        dropPath.lineTo(currentPosition.x() + 4, currentPosition.y());
-        dropPath.lineTo(currentPosition.x() + 2, currentPosition.y() + 2);
+        QPointF trianglePosition = dropPath.currentPosition();
+        trianglePosition = QPointF(trianglePosition.x() + 2, trianglePosition.y() + 0.5);
+        dropPath.moveTo(trianglePosition);
+        dropPath.lineTo(trianglePosition.x() + 4, trianglePosition.y());
+        dropPath.lineTo(trianglePosition.x() + 2, trianglePosition.y() + 2);
         dropPath.closeSubpath();
         painter.setPen(glyphColor);
         painter.setBrush(glyphColor);
@@ -107,14 +107,14 @@ QImage SearchButton::generateSearchImage(bool dropDown)
 void SearchButton::setImage(const QImage &image)
 {
     m_cache = image;
-    setMinimumSize(sizeHint());
+    setMinimumSize(SearchButton::sizeHint());
     update();
 }
 
 void SearchButton::setShowMenuTriangle(bool show)
 {
     m_showMenuTriangle = show;
-    setMinimumSize(sizeHint());
+    setMinimumSize(SearchButton::sizeHint());
 }
 
 void SearchButton::changeEvent(QEvent *event)

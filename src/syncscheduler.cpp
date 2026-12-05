@@ -36,7 +36,7 @@ class SyncRoundWorker : public QObject
 public:
     using QObject::QObject;
 public slots:
-    void call(const QJsonObject &payload)
+    void call([[maybe_unused]] const QJsonObject &payload)
     {
 #ifdef ARKTOS_RUSTCORE
         RustCoreBridge *b = RustCoreBridge::instance();
