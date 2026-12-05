@@ -2098,7 +2098,7 @@ void TabWidget::ungroupTabs(const QString &groupId)
 
 QString TabWidget::tabGroupOf(const WebView *view) const
 {
-    return m_tabGroups.value(const_cast<WebView*>(view));
+    return m_tabGroups.value(view);
 }
 
 // chrome.tabGroups.move's half of the machinery: relocate the whole

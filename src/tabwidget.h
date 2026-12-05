@@ -776,7 +776,7 @@ private:
                              const QString &tabTitle);
     QHash<QString, TabGroup> m_tabGroupInfo;
     // view -> group id for every member, hidden or visible.
-    QHash<WebView*, QString> m_tabGroups;
+    QHash<const WebView*, QString> m_tabGroups;
     int m_tabGroupCounter = 0;
     // Reentrancy guard: our own membership-driven moveTab() calls feed
     // back through tabMoved.
