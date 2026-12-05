@@ -17,6 +17,8 @@
 #include <QKeyEvent>
 #include <QTimer>
 
+#include <cstring>
+
 namespace {
 
 // 100k iterations of salted SHA-256 — a PIN is low-entropy, so the
@@ -70,8 +72,9 @@ bool AppLock::hasPin()
 void AppLock::setPin(const QString &pin)
 {
     QByteArray salt(16, 0);
-    QRandomGenerator::system()->fillRange(
-        reinterpret_cast<quint32 *>(salt.data()), 4);
+    quint32 randomWords[4];
+    QRandomGenerator::system()->fillRange(randomWords, 4);
+    std::memcpy(salt.data(), randomWords, sizeof(randomWords));
     ProfileSettings settings;
     settings.beginGroup(QLatin1String("privacy"));
     settings.setValue(QLatin1String("appLockSalt"), salt.toHex());

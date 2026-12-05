@@ -175,8 +175,8 @@ QByteArray AcceptLanguageDialog::httpString(const QStringList &list)
         // Entries saved by this dialog look like "English (United
         // States) [en-us]" — extract the bracketed tag; a bare BCP47
         // tag (the QLocale::uiLanguages() fallback) is used as-is.
-        int leftBracket = string.indexOf(QLatin1Char('['));
-        int rightBracket = string.indexOf(QLatin1Char(']'));
+        qsizetype leftBracket = string.indexOf(QLatin1Char('['));
+        qsizetype rightBracket = string.indexOf(QLatin1Char(']'));
         QString tag = (leftBracket != -1 && rightBracket > leftBracket)
                 ? string.mid(leftBracket + 1, rightBracket - leftBracket - 1)
                 : string.trimmed();

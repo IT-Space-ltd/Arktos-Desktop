@@ -213,7 +213,8 @@ void BookmarksManager::releaseFor(const QString &profileId)
     // wrong persona's store is worse than leaking it.
     if (!BrowserPaths::isProfileId(profileId))
         return;
-    delete bookmarksManagers().take(profileId);
+    QPointer<BookmarksManager> manager = bookmarksManagers().take(profileId);
+    delete manager.data();
 }
 
 BookmarksManager::~BookmarksManager()

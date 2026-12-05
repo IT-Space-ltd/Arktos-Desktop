@@ -226,7 +226,7 @@ void AdBlockDialog::updateAllSubscriptions()
 
 void AdBlockDialog::browseSubscriptions()
 {
-    QUrl url(QLatin1String("http://adblockplus.org/en/subscriptions"));
+    QUrl url(QLatin1String("https://adblockplus.org/en/subscriptions"));
     QDesktopServices::openUrl(url);
 }
 
@@ -264,7 +264,7 @@ void AdBlockDialog::showPresets()
 
 void AdBlockDialog::learnAboutWritingFilters()
 {
-    QUrl url(QLatin1String("http://adblockplus.org/en/filters"));
+    QUrl url(QLatin1String("https://adblockplus.org/en/filters"));
     QDesktopServices::openUrl(url);
 }
 

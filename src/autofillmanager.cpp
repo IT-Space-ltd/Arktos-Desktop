@@ -137,7 +137,8 @@ void AutoFillManager::releaseFor(const QString &profileId)
     // wrong persona's store is worse than leaking it.
     if (!BrowserPaths::isProfileId(profileId))
         return;
-    delete autoFillManagers().take(profileId);
+    QPointer<AutoFillManager> manager = autoFillManagers().take(profileId);
+    delete manager.data();
 }
 
 AutoFillManager::AutoFillManager(QObject *parent,

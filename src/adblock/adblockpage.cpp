@@ -110,10 +110,13 @@ static QString translateAbpPseudos(QString body)
             int depth = 1;
             int close = argsStart;
             for (; close < body.size(); ++close) {
-                if (body.at(close) == QLatin1Char('('))
+                if (body.at(close) == QLatin1Char('(')) {
                     ++depth;
-                else if (body.at(close) == QLatin1Char(')') && --depth == 0)
-                    break;
+                } else if (body.at(close) == QLatin1Char(')')) {
+                    --depth;
+                    if (depth == 0)
+                        break;
+                }
             }
             if (depth != 0)
                 break; // unbalanced — leave as-is

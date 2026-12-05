@@ -117,7 +117,8 @@ void AdBlockManager::releaseFor(const QString &profileId)
     // wrong persona's store is worse than leaking it.
     if (!BrowserPaths::isProfileId(profileId))
         return;
-    delete adBlockManagers().take(profileId);
+    QPointer<AdBlockManager> manager = adBlockManagers().take(profileId);
+    delete manager.data();
 }
 
 bool AdBlockManager::isEnabled() const
