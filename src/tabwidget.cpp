@@ -807,7 +807,7 @@ QString TabWidget::tabTitleOverride(int index) const
 {
     if (index < 0 || index >= count())
         return QString();
-    return m_customTitles.value(const_cast<TabWidget*>(this)->widget(index));
+    return m_customTitles.value(widget(index));
 }
 
 // The raw, unescaped text the strip shows — the inline editor's
@@ -817,11 +817,11 @@ QString TabWidget::tabDisplayTitle(int index) const
 {
     if (index < 0 || index >= count())
         return QString();
-    QWidget *page = const_cast<TabWidget*>(this)->widget(index);
+    QWidget *page = widget(index);
     const QString custom = m_customTitles.value(page);
     if (!custom.isEmpty())
         return custom;
-    if (WebView *view = const_cast<TabWidget*>(this)->webView(index)) {
+    if (WebView *view = webView(index)) {
         if (!view->title().isEmpty())
             return view->title();
         const QString url = QString::fromUtf8(view->url().toEncoded());
@@ -833,7 +833,7 @@ QString TabWidget::tabDisplayTitle(int index) const
     const QString base = m_widgetTabBaseTitles.value(page);
     if (!base.isEmpty())
         return base;
-    QString text = const_cast<TabWidget*>(this)->tabText(index);
+    QString text = tabText(index);
     text.replace(QLatin1String("&&"), QLatin1String("&"));
     return text;
 }
@@ -1693,7 +1693,7 @@ QString TabWidget::nextTabGroupId()
 
 QString TabWidget::tabGroupId(int index) const
 {
-    WebView *view = const_cast<TabWidget*>(this)->webView(index);
+    WebView *view = webView(index);
     return view ? m_tabGroups.value(view) : QString();
 }
 
@@ -2274,8 +2274,8 @@ QList<QWidget*> TabWidget::orderedSessionPages() const
     // serialized).
     QList<QWidget*> ordered;
     for (int i = 0; i < count(); ++i) {
-        QWidget *page = const_cast<TabWidget*>(this)->widget(i);
-        WebView *view = const_cast<TabWidget*>(this)->webView(i);
+        QWidget *page = widget(i);
+        WebView *view = webView(i);
         if (view || qobject_cast<EngineTab*>(page))
             ordered.append(page);
         if (!view)
@@ -2365,7 +2365,7 @@ int TabWidget::containerTabCount(const QString &containerId) const
 {
     int total = m_containerHidden.value(containerId).size();
     for (int i = 0; i < count(); ++i) {
-        if (const_cast<TabWidget*>(this)->containerIdForTab(i)
+        if (containerIdForTab(i)
             == containerId)
             ++total;
     }
@@ -2840,7 +2840,7 @@ void TabWidget::updateSleepTimer()
 
 bool TabWidget::isTabSleeping(int index) const
 {
-    WebView *view = const_cast<TabWidget*>(this)->webView(index);
+    WebView *view = webView(index);
     return view && m_sleepStates.value(view).sleeping;
 }
 
@@ -2864,7 +2864,7 @@ QString TabWidget::sleepBlockReason(int index) const
     // sweep must never discard their page.
     if (isTabPinned(index))
         return QLatin1String("pinned");
-    WebView *view = const_cast<TabWidget*>(this)->webView(index);
+    WebView *view = webView(index);
     if (!view || !view->enginePage() || view->url().isEmpty())
         return QLatin1String("empty");
     const TabSleepState state = m_sleepStates.value(view);
@@ -5148,13 +5148,13 @@ void TabWidget::previousTab()
 
 bool TabWidget::isTabPendingRestore(int index) const
 {
-    WebView *view = const_cast<TabWidget*>(this)->webView(index);
+    WebView *view = webView(index);
     return view && m_pendingRestores.contains(view);
 }
 
 QUrl TabWidget::pendingRestoreUrl(int index) const
 {
-    WebView *view = const_cast<TabWidget*>(this)->webView(index);
+    WebView *view = webView(index);
     return m_pendingRestores.value(view).url;
 }
 
