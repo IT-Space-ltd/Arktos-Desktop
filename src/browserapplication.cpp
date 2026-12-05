@@ -649,8 +649,8 @@ void BrowserApplication::messageReceived(QLocalSocket *socket)
 #ifdef BROWSERAPPLICATION_DEBUG
         qDebug() << "BrowserApplication::" << __FUNCTION__ << "sending win id" << winid << mainWindow()->winId();
 #endif
-        QString message = QLatin1String("arktosmessage://winid/") + winid;
-        socket->write(message.toUtf8());
+        QString reply = QLatin1String("arktosmessage://winid/") + winid;
+        socket->write(reply.toUtf8());
         socket->waitForBytesWritten(2000);
         return;
     }
